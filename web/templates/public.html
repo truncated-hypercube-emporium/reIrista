@@ -1,0 +1,91 @@
+{{define "home.content"}}
+<div class="frame"><div class="frame-top">
+<div class="hdr"><div class="hdr-in"><div class="hdr-logo">{{template "logo" false}}</div></div></div>
+<div class="main" role="main">
+  <div class="titleblock">
+    <h1>{{.Owner}}</h1>
+    <p class="meta">{{if .Bio}}<span>{{.Bio}}</span><span class="dot" aria-hidden="true">&bull;</span>{{end}}<span>{{.AlbumCount}}</span><span class="dot" aria-hidden="true">&bull;</span><span>{{.PhotoCount}}</span></p>
+  </div>
+  {{if .Grid}}{{template "grid" .Grid}}{{else}}<div class="empty">{{icon "albums" ""}}<p>No albums yet.</p></div>{{end}}
+</div>
+</div>
+<div class="frame-foot">{{template "footer" .}}</div></div>
+{{end}}
+
+{{define "album.content"}}
+<div class="frame"><div class="frame-top">
+<div class="hdr"><div class="hdr-in">
+  <div class="hdr-logo">{{template "logo" false}}</div>
+  <div class="hdr-actions">
+    {{if gt .Count 2}}<button type="button" class="act slideshow js-only" title="Play slideshow">{{icon "play" ""}}<span class="sr">Play slideshow</span></button>{{end}}
+    {{if .Album.Download}}<a class="act" href="/a/{{.Album.Slug}}/download.zip" title="Download album">{{icon "download" ""}}<span class="sr">Download album</span></a>{{end}}
+  </div>
+</div></div>
+<div class="main" role="main">
+  <div class="titleblock">
+    <h1>{{.Album.Title}}</h1>
+    <p class="meta">{{if .Range}}<span>{{.Range}}</span><span class="dot" aria-hidden="true">&bull;</span>{{end}}<span>By {{.Owner}}</span><span class="dot" aria-hidden="true">&bull;</span><span>{{.CountText}}</span></p>
+  </div>
+  {{if .Grid}}{{template "grid" .Grid}}{{template "pager" .Next}}{{else}}<div class="empty">{{icon "timeline" ""}}<p>This album is empty.</p></div>{{end}}
+</div>
+</div>
+<div class="frame-foot">{{template "footer" .}}</div></div>
+<script type="application/json" id="album-data">{{.Show}}</script>
+{{end}}
+
+{{define "photo.content"}}
+<div id="viewer" class="viewer {{if ge .Photo.W .Photo.H}}wide{{else}}tall{{end}}" data-title="{{.Title}}">
+  <div class="viewer-bg" style="background-image:url({{.Large}})"></div><div class="viewer-shade"></div>
+  <div class="viewer-bar">
+    <a class="back" href="{{.Back}}" title="Back">{{icon "back" "icon-24"}}<span class="sr">Back</span></a>
+    <div class="tools"><button type="button" class="tool info-toggle js-only" title="Information">{{icon "info" ""}}<span class="sr">Information</span></button>{{if .Download}}<a class="tool" href="{{.Download}}" title="Download">{{icon "download" ""}}<span class="sr">Download</span></a>{{end}}</div>
+  </div>
+  <div class="viewer-main">
+    <div class="viewer-stage"><img src="{{.Large}}" alt="{{.Alt}}"></div>
+    {{if .Prev}}<a class="viewer-nav prev" href="{{.Prev}}" data-preload="{{.PrevLarge}}" title="Previous">{{icon "left" ""}}</a>{{end}}
+    {{if .Next}}<a class="viewer-nav next" href="{{.Next}}" data-preload="{{.NextLarge}}" title="Next">{{icon "right" ""}}</a>{{end}}
+  </div>
+  <div class="viewer-info">{{template "info" .}}</div>
+</div>
+{{end}}
+
+{{define "info"}}{{$p := .Photo}}<div class="info"><h3 class="info-title">Information</h3>
+{{if .Edit}}<form class="section edit" method="post" action="{{.Edit}}">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <h4 class="sub">Title</h4><input class="field" name="title" value="{{$p.Title}}" maxlength="200">
+  <h4 class="sub">Caption</h4><textarea class="field" name="caption" rows="3" maxlength="2000">{{$p.Caption}}</textarea>
+  <button class="btn btn-sm" type="submit">Save</button>
+</form>
+{{else if or $p.Title $p.Caption}}<div class="section">{{if $p.Title}}<p class="val ptitle">{{$p.Title}}</p>{{end}}{{if $p.Caption}}<p class="val">{{$p.Caption}}</p>{{end}}</div>{{end}}
+<div class="section">
+  <h4 class="sub">Date</h4><p class="val">{{.Taken}}</p>
+  <h4 class="sub">Format</h4><p class="val">{{upper $p.Ext}}</p>
+  <table><tr><th class="sub">File</th><th class="sub">Size</th><th class="sub">Dimensions</th></tr>
+  <tr><td class="val">{{$p.OriginalName}}</td><td class="val">{{.Size}}</td><td class="val">{{$p.W}} &times; {{$p.H}}</td></tr></table>
+</div>
+<div class="section"><h4 class="sub">Camera</h4><p class="val">{{dash $p.Camera}}</p><h4 class="sub">Lens</h4><p class="val">{{dash $p.Lens}}</p></div>
+<div class="section"><h4 class="sub">EXIF</h4><table class="exif">
+{{range .Exif}}<tr>{{range .}}<td class="{{if not .Value}}nodata{{end}}">{{icon .Icon "icon-24"}}<div class="ev"><p class="el">{{.Label}}</p><span class="vv">{{dash .Value}}</span></div></td>{{end}}</tr>{{end}}
+</table></div>
+{{if or $p.Author $p.Copyright}}<div class="section"><h4 class="sub">Author</h4><p class="val">{{dash $p.Author}}</p><h4 class="sub">Copyright</h4><p class="val">{{dash $p.Copyright}}</p></div>{{end}}
+</div>{{end}}
+
+{{define "license.content"}}
+<div class="frame"><div class="frame-top">
+<div class="hdr"><div class="hdr-in"><div class="hdr-logo">{{template "logo" false}}</div></div></div>
+<div class="main doc" role="main">
+  <div class="titleblock"><h1>Source code</h1>
+  <p class="meta"><span>Reirista is free software under the GNU Affero General Public License v3.0.</span></p></div>
+  <pre class="license">{{.License}}</pre>
+</div>
+</div>
+<div class="frame-foot">{{template "footer" .}}</div></div>
+{{end}}
+
+{{define "error.content"}}
+<div class="frame"><div class="frame-top">
+<div class="hdr"><div class="hdr-in"><div class="hdr-logo">{{template "logo" false}}</div></div></div>
+<div class="main" role="main"><div class="empty">{{icon "info" ""}}<h2>{{.Heading}}</h2><p>{{.Message}}</p><p><a class="btn" href="/">Home</a></p></div></div>
+</div>
+<div class="frame-foot">{{template "footer" .}}</div></div>
+{{end}}

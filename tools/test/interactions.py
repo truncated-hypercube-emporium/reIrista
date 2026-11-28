@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pg.hover(".jtile >> nth=1"); pg.click(".jtile >> nth=1 >> .pick"); pg.wait_for_timeout(100)
     ok(pg.evaluate("document.body.className.indexOf('selecting')>-1"), "tick selects a photo and shows the selection bar")
     pg.click(".jtile >> nth=2"); pg.wait_for_timeout(100)
-    ok(pg.inner_text(".selbar .n") == "2 items selected" and pg.query_selector("#viewer") is None, "click while selecting adds to selection, does not open viewer")
+    ok(pg.inner_text(".selbar .n") == "2 selected" and pg.query_selector("#viewer") is None, "click while selecting adds to selection, does not open viewer")
     pg.click(".sel-clear"); pg.wait_for_timeout(100)
     ok(pg.evaluate("document.querySelectorAll('.jtile.sel').length") == 0, "clear selection")
     # upload list

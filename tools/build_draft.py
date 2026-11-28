@@ -82,6 +82,8 @@ def page(rel, title, body, body_class="", og_image=None, desc=""):
 <link rel="icon" sizes="192x192" href="%sstatic/icons/icon-192.png">
 <meta name="theme-color" content="#CC0000">
 %s<link rel="stylesheet" href="%sstatic/css/reirista.css">
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="%sstatic/css/dark.css" media="(prefers-color-scheme: dark)">
 </head>
 <body%s>
 %s
@@ -89,7 +91,7 @@ def page(rel, title, body, body_class="", og_image=None, desc=""):
 <script src="%sstatic/js/reirista.js"></script>
 </body>
 </html>
-""" % (esc(title), esc(desc), rel, rel, rel, rel, og, rel, ' class="%s"' % body_class if body_class else "", sprite, body, rel)
+""" % (esc(title), esc(desc), rel, rel, rel, rel, og, rel, rel, ' class="%s"' % body_class if body_class else "", sprite, body, rel)
 
 
 def logo(rel, cls="logo"):
@@ -174,18 +176,20 @@ def album_page(d, byid, album):
         acts.append('<a class="act" href="#download" title="Download album">%s<span class="sr">Download album</span></a>' % icon("download"))
     rng = date_range([p["dt"] for p in photos])
     show = {"title": album["title"], "date": rng, "photos": [{"src": media + p["id"] + "_l.jpg"} for p in photos]}
-    body = """<div class="hdr"><div class="hdr-in">
+    body = """<div class="frame"><div class="frame-top">
+<div class="hdr"><div class="hdr-in">
   <div class="hdr-logo">%s</div>
   <div class="hdr-actions">%s</div>
 </div></div>
 <div class="main" role="main">
   <div class="titleblock">
     <h1>%s</h1>
-    <p class="meta"><span>%s</span><span class="dot">&bull;</span><span>By %s</span><span class="dot">&bull;</span><span>%s</span></p>
+    <p class="meta"><span>%s</span><span class="dot" aria-hidden="true">&bull;</span><span>By %s</span><span class="dot" aria-hidden="true">&bull;</span><span>%s</span></p>
   </div>
 %s
 </div>
-%s
+</div>
+<div class="frame-foot">%s</div></div>
 <script type="application/json" id="album-data">%s</script>""" % (
         logo(rel), "".join(acts), esc(album["title"]), esc(rng), esc(owner), count_text(len(photos)),
         grid(photos, tile), footer(owner, rel), json.dumps(show).replace("</", "<\\/"))
@@ -214,7 +218,7 @@ def info_panel(p):
         tds = []
         for ic, label, val in cells[k:k + 2]:
             tds.append('<td class="%s">%s<div class="ev"><p class="el">%s</p><span class="vv">%s</span></div></td>'
-                       % ("" if val else "empty", icon(ic, "icon-24"), label, esc(val) if val else "–"))
+                       % ("" if val else "nodata", icon(ic, "icon-24"), label, esc(val) if val else "–"))
         rows.append("<tr>%s</tr>" % "".join(tds))
     secs.append('<div class="section"><h4 class="sub">EXIF</h4><table class="exif">%s</table></div>' % "".join(rows))
     if p["author"] or p["copyright"]:
@@ -238,7 +242,7 @@ def photo_page(d, byid, album, idx):
         nav += '<a class="viewer-nav next" href="%s.html" data-preload="%s" title="Next">%s</a>' % (q, media + q + "_l.jpg", icon("right"))
     title = "%s – %s" % (p["title"] or "Photo %d of %d" % (idx + 1, len(ids)), album["title"])
     dl = ('<a class="tool" href="%s" download title="Download">%s<span class="sr">Download</span></a>' % (large, icon("download"))) if album["download"] else ""
-    body = """<div id="viewer" class="viewer" data-title="%s">
+    body = """<div id="viewer" class="viewer %s" data-title="%s">
   <div class="viewer-bg" style="background-image:url(%s)"></div><div class="viewer-shade"></div>
   <div class="viewer-bar">
     <a class="back" href="index.html" title="Back">%s<span class="sr">Back</span></a>
@@ -249,7 +253,7 @@ def photo_page(d, byid, album, idx):
     %s
   </div>
   <div class="viewer-info">%s</div>
-</div>""" % (esc(title), large, icon("back", "icon-24"), icon("info"), dl, large, esc(p["title"] or album["title"]),
+</div>""" % ("wide" if p["w"] >= p["h"] else "tall", esc(title), large, icon("back", "icon-24"), icon("info"), dl, large, esc(p["title"] or album["title"]),
              p["w"], p["h"], nav, info_panel(p))
     return page(rel, title, body, og_image=large, desc="By " + d["owner"]["name"])
 
@@ -269,15 +273,17 @@ def home_page(d, byid):
                 % (it["ar"], a["slug"], style, ratio_box("media/" + a["cover"] + "_t.jpg", a["title"], it["ar"], idx),
                    esc(a["title"]), count_text(len(a["photos"]))))
 
-    body = """<div class="hdr"><div class="hdr-in"><div class="hdr-logo">%s</div></div></div>
+    body = """<div class="frame"><div class="frame-top">
+<div class="hdr"><div class="hdr-in"><div class="hdr-logo">%s</div></div></div>
 <div class="main" role="main">
   <div class="titleblock">
     <h1>%s</h1>
-    <p class="meta"><span>%s</span><span class="dot">&bull;</span><span>%d albums</span><span class="dot">&bull;</span><span>%s</span></p>
+    <p class="meta"><span>%s</span><span class="dot" aria-hidden="true">&bull;</span><span>%d albums</span><span class="dot" aria-hidden="true">&bull;</span><span>%s</span></p>
   </div>
 %s
 </div>
-%s""" % (logo(rel), esc(owner["name"]), esc(owner["bio"]), len(d["albums"]), count_text(len(d["photos"])),
+</div>
+<div class="frame-foot">%s</div></div>""" % (logo(rel), esc(owner["name"]), esc(owner["bio"]), len(d["albums"]), count_text(len(d["photos"])),
          grid(cards, tile), footer(owner["name"], rel))
     return page(rel, owner["name"], body, og_image="media/" + d["albums"][0]["cover"] + "_l.jpg", desc=owner["bio"])
 
@@ -311,9 +317,12 @@ def library_page(d, byid):
         ps = sorted(groups[day], key=lambda p: p["dt"])
 
         def tile(p, style, idx, base=n):
-            return ('<a class="jtile" data-viewer data-ar="%.4f" href="../a/%s/%s.html" style="%s">'
-                    '<span class="pick" title="Select">%s%s</span>%s</a>'
-                    % (p["ar"], album_of[p["id"]], p["id"], style, icon("unselected", "off"), icon("selected", "on"),
+            # same markup as web/templates/base.html "pick" tiles
+            return ('<div class="jtile" data-viewer data-ar="%.4f" style="%s">'
+                    '<label class="pick" title="Select"><input type="checkbox" name="id" value="%s">'
+                    '<span class="off">%s</span><span class="on">%s</span></label>'
+                    '<a class="tlink" href="../a/%s/%s.html">%s</a></div>'
+                    % (p["ar"], style, p["id"], icon("unselected"), icon("selected"), album_of[p["id"]], p["id"],
                        ratio_box("../media/" + p["id"] + "_t.jpg", p["title"], p["ar"], base + idx)))
         parts.append('<div class="datehdr">%s</div>' % fmt_day(datetime.datetime(day.year, day.month, day.day)))
         parts.append(grid(ps, tile, "image"))

@@ -1,0 +1,103 @@
+/*
+ * Reirista dark theme. AGPL-3.0.
+ *
+ * irista had no dark mode; this extends its own dark surfaces (the #333 viewer and the
+ * #0A0A0A slideshow) to the rest of the site. The file only overrides colours, and loads
+ * after reirista.css:
+ *   - following the system:  <link media="(prefers-color-scheme: dark)">   (the default)
+ *   - forced dark:           <link media="all">
+ *   - forced light:          not loaded
+ * Browsers that predate prefers-color-scheme (all of the 2014 floor) skip the
+ * media query, so they stay light unless the visitor picks Dark.
+ *
+ * Palette: page #161616, library #121212, surfaces #1F1F1F, lines #333,
+ * text #E6E6E6 / #CFCFCF / #A3A3A3, accent text #FF5C5C, logo and buttons as in light.
+ */
+html { background: #161616; }
+body { background: #161616; color: #CFCFCF; }
+
+/* public frame */
+.hdr { background: #161616; }
+.hdr-actions .act { color: #BDBDBD; }
+.hdr-actions .act:hover, .hdr-link:hover { color: #FF5C5C; }
+.hdr-actions .act.disabled, .hdr-actions .act.disabled:hover { color: #555; }
+.hdr-link { color: #A3A3A3; }
+.titleblock h1 { color: #E6E6E6; }
+.meta { color: #A3A3A3; }
+.meta .dot { color: #6A6A6A; }
+.footer-in { background: #1C1C1C; color: #A3A3A3; border-top: 1px solid #262626; }
+.footer a { color: #A3A3A3; }
+.footer a:hover { color: #E6E6E6; }
+
+/* grid and cards */
+.ratio { background: #2A2A2A; }
+.card-title { color: #E6E6E6; }
+.card-count { color: #A3A3A3; }
+.jtile:hover .card-title { color: #FF5C5C; }
+.pager a { color: #CFCFCF; border-color: #3A3A3A; }
+.pager a:hover { color: #FF5C5C; border-color: #FF5C5C; }
+.empty { color: #A3A3A3; }
+.empty .icon { color: #4A4A4A; }
+.empty h2 { color: #E6E6E6; }
+.empty a { color: #FF5C5C; }
+.empty .btn { color: #fff; }
+
+/* library */
+body.app { background: #121212; }
+.apphdr { background: #1F1F1F; -webkit-box-shadow: 0 1px 0 #2C2C2C; box-shadow: 0 1px 0 #2C2C2C; }
+.tab { color: #A3A3A3; }
+.tab:hover { color: #E6E6E6; }
+.tab.on { color: #FF5C5C; }
+.apphdr .right a, .apphdr .right button { color: #CFCFCF; }
+.apphdr .right a:hover, .apphdr .right button:hover { color: #FF5C5C; }
+.apphdr .ptitle { color: #E6E6E6; }
+.datehdr { color: #A3A3A3; }
+.datehdr b { color: #E6E6E6; }
+.tabbar { background: #1F1F1F; border-top-color: #2C2C2C; }
+.fab { background: #1F1F1F; color: #FF5C5C; border-color: #EE0000;
+  -webkit-box-shadow: 0 2px 6px rgba(0,0,0,.6); box-shadow: 0 2px 6px rgba(0,0,0,.6); }
+.selbar { background: #262626; border-top: 1px solid #3A3A3A; }
+.selbar select { background: #333; color: #E6E6E6; }
+.selbar .acts button.danger { color: #FF9E9E; opacity: 1; }
+.notice { background: #2E2E2E; color: #E6E6E6; }
+.notice.err { background: #A30000; color: #fff; }
+
+/* forms and panels */
+.field { background: #1F1F1F; border-color: #444; color: #E6E6E6; }
+.field:focus { border-color: #FF5C5C; }
+.lbl-block { color: #A3A3A3; }
+.check { color: #CFCFCF; }
+.btn-ghost { color: #CFCFCF; border-color: #444; }
+.btn-ghost:hover { background: #262626; color: #FF5C5C; border-color: #FF5C5C; }
+.btn.danger, .btn-ghost.danger { color: #FF5C5C; }
+.panel { background: #1F1F1F; border-color: #2C2C2C; }
+.panel h2, .panel p { color: #E6E6E6; }
+.form-err { color: #FF5C5C; }
+.license { color: #BDBDBD; }
+.login .meta a { color: #CFCFCF; }
+
+/* upload */
+.drop { background: #1A1A1A; border-color: #3A3A3A; color: #A3A3A3; }
+.drop .icon { color: #4A4A4A; }
+.drop h2 { color: #E6E6E6; }
+.drop.over, .drop.over .icon { border-color: #FF5C5C; color: #FF5C5C; }
+.drop .to-album select { background: #262626; color: #E6E6E6; border: 1px solid #444; }
+.queue li { color: #CFCFCF; border-bottom-color: #2C2C2C; }
+.queue .bar { background: #2C2C2C; }
+.queue .st { color: #A3A3A3; }
+.queue li.ok .st { color: #7CC47F; }
+.queue li.fail .st { color: #FF5C5C; }
+.queue-done { color: #CFCFCF; }
+.queue-done a { color: #FF5C5C; }
+
+/* the viewer and slideshow were already dark in irista; only deepen the viewer slightly
+   so it reads as a layer above the dark page */
+.viewer { background: #2B2B2B; }
+.viewer-shade { background: #222; }
+
+/* theme picker (footer and settings) */
+.theme-pick, .theme-pick a { color: #A3A3A3; }
+.theme-pick a.on { color: #E6E6E6; }
+.theme-pick a:hover { color: #FF5C5C; }
+.theme-pick-lg a { border-color: #444; }
+.theme-pick-lg a.on { border-color: #FF5C5C; }

@@ -1,0 +1,126 @@
+{{define "apphdr"}}<div class="apphdr">
+  {{template "logo" true}}
+  <div class="ptitle">{{.PageTitle}}</div>
+  <div class="tabs">{{template "tabs" .Tab}}</div>
+  <div class="right"><a class="add" href="/admin/upload" title="Upload">{{icon "add" ""}}<span class="sr">Upload</span></a><a href="/admin/settings" title="Settings">{{icon "dots" ""}}<span class="sr">Settings</span></a></div>
+</div>
+<div class="tabbar">{{template "tabs" .Tab}}</div>{{end}}
+
+{{define "tabs"}}<a class="tab{{if eq . "timeline"}} on{{end}}" href="/admin/" title="Timeline">{{icon "timeline" ""}}<span class="lbl">Timeline</span></a><a class="tab{{if eq . "albums"}} on{{end}}" href="/admin/albums" title="Albums">{{icon "albums" ""}}<span class="lbl">Albums</span></a>{{end}}
+
+{{define "selbar"}}<div class="selbar"><span class="n">Select photos, then:</span><div class="acts">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  {{if .Albums}}<select name="album" title="Album">{{range .Albums}}<option value="{{.Slug}}">{{.Title}}</option>{{end}}</select>
+  <button type="submit" name="action" value="add" title="Add to album">{{icon "albums" ""}}<span class="lbl">Add to album</span></button>{{end}}
+  {{if .InAlbum}}<button type="submit" name="action" value="cover" title="Set as album cover">{{icon "timeline" ""}}<span class="lbl">Set as cover</span></button>
+  <button type="submit" name="action" value="remove" title="Remove from album">{{icon "close" ""}}<span class="lbl">Remove</span></button>{{end}}
+  {{if not .InAlbum}}<button type="submit" name="action" value="delete" class="danger" data-confirm="Delete the selected photos permanently?" title="Delete">{{icon "trash" ""}}<span class="lbl">Delete</span></button>{{end}}
+  <button type="button" class="sel-clear js-only" title="Clear selection">{{icon "close" ""}}</button></div></div>{{end}}
+
+{{define "library.content"}}
+{{template "apphdr" .}}
+<form class="main" role="main" method="post" action="/admin/photos">
+{{if .Groups}}{{range .Groups}}<div class="datehdr">{{.Label}}</div>
+{{template "grid" .Grid}}
+{{end}}{{template "pager" .Next}}
+{{template "selbar" .}}
+{{else}}<div class="empty">{{icon "upload" ""}}<p>Your library is empty.</p><p><a class="btn" href="/admin/upload">Upload photos</a></p></div>{{end}}
+</form>
+<a class="fab" href="/admin/upload" title="Upload">{{icon "add" ""}}<span class="sr">Upload</span></a>
+{{end}}
+
+{{define "albums.content"}}
+{{template "apphdr" .}}
+<div class="main" role="main">
+  <form class="inline-form" method="post" action="/admin/albums">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input class="field" name="title" placeholder="New album title" maxlength="120" required>
+    <button class="btn btn-sm" type="submit">Create album</button>
+  </form>
+  <div class="datehdr">{{.CountText}}</div>
+  {{if .Grid}}{{template "grid" .Grid}}{{end}}
+</div>
+<a class="fab" href="/admin/upload" title="Upload">{{icon "add" ""}}<span class="sr">Upload</span></a>
+{{end}}
+
+{{define "album-edit.content"}}
+{{template "apphdr" .}}
+<div class="main" role="main">
+  <form class="inline-form" method="post" action="/admin/albums/{{.Album.Slug}}">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <input class="field" name="title" value="{{.Album.Title}}" maxlength="120" required>
+    <label class="check"><input type="checkbox" name="download" value="1"{{if .Album.Download}} checked{{end}}> Allow visitors to download</label>
+    <button class="btn btn-sm" type="submit" name="action" value="save">Save</button>
+    <a class="btn btn-sm btn-ghost" href="/a/{{.Album.Slug}}/">View public page</a>
+    <button class="btn btn-sm btn-ghost danger" type="submit" name="action" value="delete" data-confirm="Delete this album? The photos stay in your library.">Delete album</button>
+  </form>
+  <form method="post" action="/admin/albums/{{.Album.Slug}}/photos">
+    <div class="datehdr">{{.CountText}}</div>
+    {{if .Grid}}{{template "grid" .Grid}}{{template "selbar" .}}{{else}}<div class="empty"><p>No photos yet. Select photos in the <a href="/admin/">Timeline</a> and choose Add to album.</p></div>{{end}}
+  </form>
+</div>
+{{end}}
+
+{{define "upload.content"}}
+{{template "apphdr" .}}
+<div class="main" role="main">
+  <form class="drop" action="/admin/upload" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    {{icon "upload" ""}}
+    <h2>Drag photos here to upload</h2>
+    <p>JPEG photos up to {{.MaxMB}} MB each. RAW support is planned.</p>
+    {{if .Albums}}<p class="to-album"><label>Add to album <select name="album"><option value="">None</option>{{range .Albums}}<option value="{{.Slug}}">{{.Title}}</option>{{end}}</select></label></p>{{end}}
+    <label class="btn">Choose files<input id="files" type="file" name="files" multiple accept="image/jpeg"></label>
+    <noscript><p><button class="btn" type="submit">Upload</button></p></noscript>
+  </form>
+  <ul class="queue"></ul>
+</div>
+{{end}}
+
+{{define "settings.content"}}
+{{template "apphdr" .}}
+<div class="main narrow" role="main">
+  <form class="panel" method="post" action="/admin/settings">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <h2>Portfolio</h2>
+    <label class="lbl-block">Your name<input class="field" name="owner" value="{{.Owner}}" maxlength="120" required></label>
+    <label class="lbl-block">Short bio<input class="field" name="bio" value="{{.Bio}}" maxlength="200"></label>
+    <button class="btn btn-sm" type="submit">Save</button>
+  </form>
+  <div class="panel">
+    <h2>Appearance</h2>
+    <p class="theme-pick theme-pick-lg">{{template "theme-pick" .}}</p>
+    <p class="meta">Auto follows your device's light or dark setting. This choice is saved in this browser only; visitors pick their own from the footer.</p>
+  </div>
+  <form class="panel" method="post" action="/admin/logout">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <h2>Session</h2>
+    <button class="btn btn-sm btn-ghost" type="submit">Sign out</button>
+  </form>
+</div>
+{{end}}
+
+{{define "confirm.content"}}
+{{template "apphdr" .}}
+<div class="main narrow" role="main"><form class="panel" method="post" action="{{.Action}}">
+  <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="confirm" value="1">
+  {{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+  <h2>{{.Heading}}</h2><p>{{.Message}}</p>
+  <button class="btn btn-sm danger-fill" type="submit">Delete</button> <a class="btn btn-sm btn-ghost" href="{{.Cancel}}">Cancel</a>
+</form></div>
+{{end}}
+
+{{define "login.content"}}
+<div class="login">
+  <form class="panel" method="post" action="/admin/login">
+    {{template "logo" true}}
+    <h2>Sign in</h2>
+    {{if .Error}}<p class="form-err">{{.Error}}</p>{{end}}
+    <input type="hidden" name="next" value="{{.Next}}">
+    <label class="lbl-block">User name<input class="field" name="user" autocomplete="username" autocapitalize="off" autocorrect="off" required></label>
+    <label class="lbl-block">Password<input class="field" type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">Sign in</button>
+    <p class="meta"><a href="/">Back to the portfolio</a></p>
+  </form>
+</div>
+{{end}}

@@ -1,0 +1,67 @@
+{{define "base"}}<!DOCTYPE html>
+<html class="no-js theme-{{.Theme}}" lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+{{if .Desc}}<meta name="description" content="{{.Desc}}">{{end}}
+{{if .OGImage}}<meta property="og:title" content="{{.Title}}">
+<meta property="og:image" content="{{.OGImage}}">
+<meta property="og:description" content="{{.Desc}}">{{end}}
+<link rel="icon" href="/static/icons/favicon.ico">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="120x120" href="/static/icons/apple-touch-icon-120.png">
+<link rel="icon" sizes="192x192" href="/static/icons/icon-192.png">
+{{if .NoIndex}}<meta name="robots" content="noindex">{{end}}
+<link rel="stylesheet" href="/static/css/reirista.css?v={{.AssetVersion}}">
+{{- if eq .Theme "dark"}}
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#161616">
+<link rel="stylesheet" href="/static/css/dark.css?v={{.AssetVersion}}">
+{{- else if eq .Theme "light"}}
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#CC0000">
+{{- else}}
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#CC0000" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/static/css/dark.css?v={{.AssetVersion}}" media="(prefers-color-scheme: dark)">
+{{- end}}
+</head>
+<body{{if .BodyClass}} class="{{.BodyClass}}"{{end}}>
+{{sprite}}
+{{if .Notice}}<div class="notice{{if .NoticeErr}} err{{end}}" role="status">{{.Notice}}</div>{{end}}
+{{template "content" .}}
+<script src="/static/js/reirista.js?v={{.AssetVersion}}"></script>
+</body>
+</html>{{end}}
+
+{{define "logo"}}<a class="logo{{if .}} logo-lg{{end}}" href="/" title="Reirista home">rI<span class="sr"> Reirista</span></a>{{end}}
+
+{{define "footer"}}<div class="footer"><div class="footer-in">
+  <div class="footer-l">&copy; {{.Owner}}</div>
+  <div class="footer-r"><span class="theme-pick">{{template "theme-pick" .}}</span><span class="slash">/</span><a href="/admin/">Sign in</a><span class="slash">/</span><a href="{{.SourceURL}}">Source code</a><span class="slash">/</span><span>Powered by Reirista</span></div>
+</div></div>{{end}}
+
+{{define "ratio"}}<span class="ratio" style="padding-bottom:{{.Pad}}">{{if .Eager}}<img src="{{.Src}}" alt="{{.Alt}}">{{else}}<img class="lazy" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" data-src="{{.Src}}" alt="{{.Alt}}"><noscript><img src="{{.Src}}" alt="{{.Alt}}"></noscript>{{end}}</span>{{end}}
+
+{{define "grid"}}<div class="jgrid"{{if .Mode}} data-mode="{{.Mode}}"{{end}}>
+{{range .Rows}}<div class="jrow{{if .Single}} jsingle-row{{end}}"{{if .Single}} style="display:block"{{end}}>
+{{- range .Tiles}}{{template "tile" .}}{{end -}}
+{{if .Spacer}}<span class="jspace" style="{{.Spacer}}"></span>{{end}}</div>
+{{end}}</div>{{end}}
+
+{{define "tile"}}
+{{- if eq .Kind "photo" -}}
+<a class="jtile" data-viewer data-ar="{{.AR}}" href="{{.Href}}" style="{{.Style}}">{{template "ratio" .Img}}{{if .Panorama}}<span class="badge">{{icon "panorama" "icon-24"}}</span>{{end}}</a>
+{{- else if eq .Kind "card" -}}
+<a class="jtile card" data-ar="{{.AR}}" href="{{.Href}}" style="{{.Style}}">{{template "ratio" .Img}}<span class="card-meta"><span class="card-title">{{.Title}}</span><span class="card-count">{{.Sub}}</span></span></a>
+{{- else if eq .Kind "pick" -}}
+<div class="jtile" data-viewer data-ar="{{.AR}}" style="{{.Style}}"><label class="pick" title="Select"><input type="checkbox" name="id" value="{{.ID}}"><span class="off">{{icon "unselected" ""}}</span><span class="on">{{icon "selected" ""}}</span></label><a class="tlink" href="{{.Href}}">{{template "ratio" .Img}}</a></div>
+{{- end -}}
+{{end}}
+
+{{define "pager"}}{{if .}}<div class="pager"><a class="more" href="{{.}}">More photos</a></div>{{end}}{{end}}
+
+{{define "theme-pick"}}Theme: {{range .Themes}}<a class="{{if .On}}on{{end}}" href="/theme/{{.Mode}}?back={{$.Back}}" rel="nofollow"{{if .On}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}{{end}}

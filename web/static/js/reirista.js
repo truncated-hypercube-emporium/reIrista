@@ -74,6 +74,15 @@
     SINGLE_PORTRAIT: 6, SINGLE_LANDSCAPE: 10, PANORAMA: 2.5,
     margin: function (w) { return w < 415 ? 8 : w < 769 ? 12 : 16; },
     minAR: function (w) { return w < 415 ? 0 : w < 769 ? 1 : w < 1025 ? 3 : w < 1281 ? 4 : w < 1441 ? 5 : 5.5; },
+    // Reirista addition: on short viewports (landscape phones, short windows) raise the
+    // row-filling threshold so no row is taller than 80% of the viewport. irista only
+    // looked at width. The server lays out without knowing the height, so this only
+    // ever applies in the browser; at 1024x768 and taller it changes nothing.
+    rowMinAR: function (w, h) {
+      var base = this.minAR(w);
+      if (!h) { return base; }
+      return Math.max(base, (w - 2 * this.margin(w)) / (0.8 * h));
+    },
     singleWidth: function (ar, w) {
       var cols = w >= this.GRID_BREAKPOINT ? this.GRID_COLUMNS : this.SMALL_GRID_COLUMNS;
       if (ar > this.PANORAMA) { return w; }
@@ -82,8 +91,8 @@
     // ars: array of aspect ratios. mode "gallery" = irista calcLayout (shared albums);
     // mode "image" = irista calcImageLayout (library timeline: always clamps, never centres).
     // Returns rows: {start, count, sum, ar (effective), single}
-    rows: function (ars, w, mode) {
-      var minAR = this.minAR(w), maxAR = 3 * minAR, rows = [], start = 0, sum = 0, n = ars.length, i, a, eff, count;
+    rows: function (ars, w, mode, h) {
+      var minAR = this.rowMinAR(w, h), maxAR = 3 * minAR, rows = [], start = 0, sum = 0, n = ars.length, i, a, eff, count;
       var image = mode === "image";
       for (i = 0; i < n; i++) {
         a = ars[i] === undefined ? 1 : (ars[i] === 0 ? 0.2 : ars[i]);
@@ -114,17 +123,17 @@
   function layoutGrid(grid, force) {
     var w = grid.clientWidth;
     if (!w) { return; }
-    var key = Layout.minAR(w) + "|" + (w >= Layout.GRID_BREAKPOINT);
+    var h = viewportH(), key = Layout.rowMinAR(w, h).toFixed(2) + "|" + (w >= Layout.GRID_BREAKPOINT);
     if (!force && grid.getAttribute("data-band") === key) { return; }
     grid.setAttribute("data-band", key);
     var tiles = $$(".jtile", grid), ars = [], i, j;
     for (i = 0; i < tiles.length; i++) { ars.push(parseFloat(tiles[i].getAttribute("data-ar")) || 1); }
-    var rows = Layout.rows(ars, w, grid.getAttribute("data-mode")), frag = document.createDocumentFragment();
+    var rows = Layout.rows(ars, w, grid.getAttribute("data-mode"), h), frag = document.createDocumentFragment();
     for (i = 0; i < rows.length; i++) {
       var r = rows[i], row = document.createElement("div");
       row.className = "jrow";
       if (r.single) {
-        var t = tiles[r.start], inner = w - 2 * Layout.margin(w), sw = Math.min(Layout.singleWidth(ars[r.start], w), inner);
+        var t = tiles[r.start], inner = w - 2 * Layout.margin(w), sw = Math.min(Layout.singleWidth(ars[r.start], w), inner, 0.8 * h * ars[r.start]);
         row.className = "jrow jsingle-row";
         row.style.display = "block";
         t.style.cssText = "float:none;padding-right:0;margin:0 auto;width:" + (sw / inner * 100).toFixed(3) + "%";
@@ -191,12 +200,32 @@
     if (V.el && V.el.parentNode) { V.el.parentNode.replaceChild(v, V.el); } else { document.body.appendChild(v); }
     V.el = v;
     addClass(docEl, "lock");
+    sizeViewer(v);
     if (canPush && mode === "push") { window.history.pushState({ viewer: url }, "", url); V.pushed = true; }
     else if (canPush && mode === "replace") { window.history.replaceState({ viewer: url }, "", url); }
     var t = v.getAttribute("data-title");
     if (t) { document.title = t; }
     preloadNeighbours(v);
   }
+  // In the stacked layout the photo area is sized to the photo: never taller than the
+  // screen, and not so tall that a wide photo floats in empty space on a narrow phone.
+  // CSS does this with vh/calc for no-JS; iOS 7 gets vh wrong after rotation.
+  function sizeViewer(v) {
+    v = v || V.el;
+    if (!v) { return; }
+    var main = $(".viewer-main", v), stage = $(".viewer-stage", v), img = stage && $("img", stage);
+    if (!main || !img) { return; }
+    var vw = window.innerWidth || docEl.clientWidth, vh = viewportH();
+    if (vw > 1024 && vw > vh) { main.style.height = ""; return; } // side-panel layout: CSS sizes it
+    var cs = window.getComputedStyle(stage), num = function (x) { return parseFloat(cs[x]) || 0; };
+    var ar = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1.5;
+    var availW = main.clientWidth - num("left") - num("right");
+    var need = availW / ar + num("top") + num("bottom");
+    var maxH = vh > 600 ? vh - 96 : vh;
+    main.style.height = Math.round(Math.max(Math.min(need, maxH), Math.min(240, maxH))) + "px";
+    if (!img.complete) { img.onload = function () { sizeViewer(v); }; }
+  }
+
   function openViewer(url, mode) {
     if (V.busy) { return; }
     V.busy = true;
@@ -339,40 +368,127 @@
   }
 
   // ---------------------------------------------------------------- library (owner)
+  // Selection uses real checkboxes inside each tile's .pick label, so the library
+  // works without JS too; this only mirrors the state into classes and the bar.
+  function setPicked(tile, on) {
+    var box = $(".pick input", tile);
+    if (box) { box.checked = on; }
+    toggleClass(tile, "sel", on);
+  }
   function updateSelection() {
-    var n = $$(".jtile.sel").length;
+    var boxes = $$(".pick input"), n = 0;
+    for (var i = 0; i < boxes.length; i++) {
+      var tile = closest(boxes[i], "jtile");
+      toggleClass(tile, "sel", boxes[i].checked);
+      if (boxes[i].checked) { n++; }
+    }
     toggleClass(document.body, "selecting", n > 0);
     var c = $(".selbar .n");
-    if (c) { c.innerHTML = n + (n === 1 ? " item selected" : " items selected"); }
+    if (c) { c.innerHTML = n + " selected"; }
   }
+
+  // Uploads: one XHR per file, so each shows its own progress (XHR2: iOS 7+, Android 4.4+).
   function initUpload() {
-    var drop = $(".drop"), input = $("#files"), queue = $(".queue");
-    if (!drop || !input) { return; }
+    var form = $("form.drop"), input = $("#files"), queue = $(".queue");
+    if (!form || !input || !window.FormData) { return; } // no FormData: the plain form post still works
+    var tokenEl = $('input[name="csrf"]', form), csrf = tokenEl ? tokenEl.value : "";
+    var pending = [], busy = false, done = 0, failed = 0;
+    function albumSlug() { var sel = $('select[name="album"]', form); return sel ? sel.value : ""; }
     function list(files) {
       for (var i = 0; i < files.length; i++) {
-        var li = document.createElement("li"), bar = '<div class="bar"><i style="width:0"></i></div>';
-        li.innerHTML = '<span></span>' + bar;
-        li.firstChild.appendChild(document.createTextNode(files[i].name + " (" + Math.round(files[i].size / 1024) + " KB)"));
+        var li = document.createElement("li");
+        li.innerHTML = '<span class="nm"></span> <span class="st">Waiting</span><div class="bar"><i style="width:0"></i></div>';
+        $(".nm", li).appendChild(document.createTextNode(files[i].name + " (" + Math.round(files[i].size / 1024) + " KB)"));
         queue.appendChild(li);
-        fakeProgress($("i", li)); // draft only: the upload API arrives with the backend
+        pending.push({ file: files[i], li: li });
       }
+      next();
     }
-    function fakeProgress(bar) {
-      var p = 0, t = setInterval(function () {
-        p += 8 + Math.random() * 14;
-        if (p >= 100) { p = 100; clearInterval(t); }
-        bar.style.width = p + "%";
-      }, 180);
+    function status(li, text, cls) {
+      var st = $(".st", li);
+      st.innerHTML = "";
+      st.appendChild(document.createTextNode(text));
+      if (cls) { addClass(li, cls); }
     }
-    input.addEventListener("change", function () { list(input.files || []); }, false);
-    if ("ondrop" in drop) {
-      drop.addEventListener("dragover", function (e) { e.preventDefault(); addClass(drop, "over"); }, false);
-      drop.addEventListener("dragleave", function () { removeClass(drop, "over"); }, false);
-      drop.addEventListener("drop", function (e) {
-        e.preventDefault(); removeClass(drop, "over");
+    function next() {
+      if (busy) { return; }
+      var job = pending.shift();
+      if (!job) { finished(); return; }
+      busy = true;
+      var fd = new FormData();
+      fd.append("csrf", csrf);
+      fd.append("album", albumSlug());
+      fd.append("files", job.file, job.file.name);
+      var x = new XMLHttpRequest(), bar = $(".bar i", job.li);
+      x.open("POST", form.getAttribute("action"), true);
+      x.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+      x.setRequestHeader("X-CSRF-Token", csrf);
+      if (x.upload) {
+        x.upload.onprogress = function (e) {
+          if (e.lengthComputable) { bar.style.width = Math.round(e.loaded / e.total * 95) + "%"; }
+          if (e.loaded === e.total) { status(job.li, "Processing"); }
+        };
+      }
+      status(job.li, "Uploading");
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) { return; }
+        busy = false;
+        var res = null;
+        try { res = JSON.parse(x.responseText)[0]; } catch (err) { res = null; }
+        if (x.status === 200 && res && !res.error) {
+          bar.style.width = "100%";
+          status(job.li, res.duplicate ? "Already in your library" : "Done", "ok");
+          done++;
+        } else {
+          status(job.li, res && res.error ? res.error : "Failed (" + x.status + ")", "fail");
+          failed++;
+        }
+        next();
+      };
+      x.send(fd);
+    }
+    function finished() {
+      var dest = albumSlug() ? "/admin/albums/" + albumSlug() : "/admin/";
+      var msg = $(".queue-done") || document.createElement("p");
+      msg.className = "queue-done";
+      msg.innerHTML = done + " uploaded" + (failed ? ", " + failed + " failed" : "") +
+        ' &middot; <a href="' + dest + '">View photos</a>';
+      queue.parentNode.appendChild(msg);
+    }
+    input.addEventListener("change", function () { list(input.files || []); input.value = ""; }, false);
+    form.addEventListener("submit", function (e) { e.preventDefault(); }, false);
+    if ("ondrop" in form) {
+      form.addEventListener("dragover", function (e) { e.preventDefault(); addClass(form, "over"); }, false);
+      form.addEventListener("dragleave", function () { removeClass(form, "over"); }, false);
+      form.addEventListener("drop", function (e) {
+        e.preventDefault(); removeClass(form, "over");
         if (e.dataTransfer && e.dataTransfer.files) { list(e.dataTransfer.files); }
       }, false);
     }
+  }
+
+  // ---------------------------------------------------------------- album paging
+  // irista appended the next page as you scrolled. Without JS the "More photos" link works.
+  var paging = false;
+  function pageCheck() {
+    var more = $(".pager .more");
+    if (!more || paging || $("form.main")) { return; } // library pages keep plain links
+    if (more.getBoundingClientRect().top > viewportH() + 800) { return; }
+    paging = true;
+    get(more.href, function (html) {
+      var tmp = document.createElement("div");
+      tmp.innerHTML = html;
+      var grid = $(".jgrid"), tiles = $$(".jgrid .jtile", tmp), row = document.createElement("div");
+      row.className = "jrow";
+      for (var i = 0; i < tiles.length; i++) { row.appendChild(tiles[i]); }
+      grid.appendChild(row);
+      var pager = more.parentNode, nextPager = $(".pager", tmp);
+      if (nextPager) { pager.parentNode.replaceChild(nextPager, pager); } else { pager.parentNode.removeChild(pager); }
+      layoutGrid(grid, true);
+      paging = false;
+      lazyCheck();
+      pageCheck();
+    }, function () { paging = false; });
   }
 
   // ---------------------------------------------------------------- events
@@ -380,15 +496,27 @@
     if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
     var t = e.target;
 
-    var pick = closest(t, "pick");
-    if (pick) { e.preventDefault(); var pt = closest(pick, "jtile"); toggleClass(pt, "sel", !hasClass(pt, "sel")); updateSelection(); return; }
-    if (closest(t, "sel-clear")) { e.preventDefault(); $$(".jtile.sel").forEach(function (x) { removeClass(x, "sel"); }); updateSelection(); return; }
+    if (closest(t, "pick")) { return; } // the label toggles its checkbox; "change" updates the UI
+    if (closest(t, "sel-clear")) {
+      e.preventDefault();
+      $$(".pick input").forEach(function (b) { b.checked = false; });
+      updateSelection(); return;
+    }
+    var confirmBtn = (t.getAttribute && t.getAttribute("data-confirm")) ? t : closest(t, "danger");
+    if (confirmBtn && confirmBtn.getAttribute("data-confirm")) {
+      if (!window.confirm(confirmBtn.getAttribute("data-confirm"))) { e.preventDefault(); return; }
+      var f = confirmBtn.form, c = document.createElement("input");
+      c.type = "hidden"; c.name = "confirm"; c.value = "1";
+      if (f) { f.appendChild(c); }
+      return;
+    }
 
     var tile = closest(t, "jtile");
     if (tile && hasClass(document.body, "selecting") && $(".pick", tile)) {
-      e.preventDefault(); toggleClass(tile, "sel", !hasClass(tile, "sel")); updateSelection(); return;
+      e.preventDefault(); setPicked(tile, !hasClass(tile, "sel")); updateSelection(); return;
     }
-    if (tile && tile.getAttribute("data-viewer") !== null && tile.href) { e.preventDefault(); openViewer(tile.href, "push"); return; }
+    var link = tile && (tile.href ? tile : $(".tlink", tile));
+    if (tile && tile.getAttribute("data-viewer") !== null && link && link.href) { e.preventDefault(); openViewer(link.href, "push"); return; }
 
     if (V.el && V.el.contains(t)) {
       var nav = closest(t, "viewer-nav");
@@ -418,19 +546,24 @@
     else if (V.el && V.listUrl) { closeViewer(true); }
   }, false);
 
-  window.addEventListener("resize", debounce(function () { layoutAll(false); }, 150), false);
-  window.addEventListener("scroll", throttle(lazyCheck, 100), false);
-  window.addEventListener("orientationchange", function () { setTimeout(function () { layoutAll(false); }, 300); }, false);
+  window.addEventListener("resize", debounce(function () { layoutAll(false); sizeViewer(); }, 150), false);
+  window.addEventListener("scroll", throttle(function () { lazyCheck(); pageCheck(); }, 100), false);
+  document.addEventListener("change", function (e) {
+    if (closest(e.target, "pick")) { updateSelection(); }
+  }, false);
+  window.addEventListener("orientationchange", function () { setTimeout(function () { layoutAll(false); sizeViewer(); }, 300); }, false);
 
   function boot() {
     layoutAll(false);
     var v = $("#viewer");
     if (v) { // standalone photo page
-      V.el = v; applyInfoPref(v); addClass(docEl, "lock");
+      V.el = v; applyInfoPref(v); addClass(docEl, "lock"); sizeViewer(v);
       if (canPush) { window.history.replaceState({ viewer: window.location.href }, "", window.location.href); }
       preloadNeighbours(v);
     }
     initUpload();
+    updateSelection(); // checkboxes may be restored by the browser after Back
+    pageCheck();
   }
   if (document.readyState !== "loading") { boot(); } else { document.addEventListener("DOMContentLoaded", boot, false); }
   window.addEventListener("load", function () { lazyCheck(); }, false);

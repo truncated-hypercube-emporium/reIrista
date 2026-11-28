@@ -14,3 +14,26 @@ Setup: `python3 -m venv .venv && .venv/bin/pip install -r tools/requirements-dev
 These run in current Chromium with 2014 viewport sizes. They don't replace testing on
 real iOS 7/8 and Android 4.4 devices or emulators. The ES5 parse check and the CSS
 rules in the stylesheet header are what keep the code inside that floor.
+
+## Against the real server
+
+```sh
+go test ./...
+python3 tools/seed_dev.py http://127.0.0.1:8080 admin PASSWORD          # needs exiftool for EXIF in the mock photos
+python3 tools/test/server_checks.py http://127.0.0.1:8080 admin PASSWORD [SHOT_DIR]
+```
+
+`server_checks.py` covers layout on every public and owner page (4 viewports, JS on/off,
+server rows vs browser rows), and the owner flows: sign-in, selection, add to album,
+XHR upload, album paging on scroll, delete with confirmation, and the same flows
+without JavaScript. It can be re-run against the same server.
+
+`aspect_checks.py` (same arguments) runs every page at 10 extreme viewports, from 9:21 phones
+and portrait monitors to landscape phones, 21:9 and 32:9. It checks the footer is at the
+bottom, there is no sideways scrolling, rows stay justified and under 80% of the screen
+height, the viewer and slideshow photo is fully on screen and fills it, and fixed bars
+leave room for photos.
+
+`theme_checks.py` (same arguments) checks the theme matrix (system light/dark × Auto, Light,
+Dark), WCAG AA contrast of every visible text element in both themes at desktop and phone
+sizes with JS on and off, and the no-JS theme links.

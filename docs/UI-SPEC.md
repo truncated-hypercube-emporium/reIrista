@@ -37,7 +37,7 @@ Run `reference/fetch-references.sh` to re-download every source into
 | `footer-bg` | `#F0F0F0` | Footer bar |
 | `text-strong` | `#595959` | Titles (h1/h2), default icon fill, viewer nav buttons |
 | `text` | `#333333` | Body default, menu items |
-| `text-muted` | `#7F7F7F` | Meta line, footer text, date headers |
+| `text-muted` | `#6B6B6B` (irista: `#7F7F7F`, darkened for WCAG AA) | Meta line, footer text, date headers |
 | `divider-dot` | `#CCCCCC` | `•` separators in the meta line; photo placeholder background |
 | `hairline` | `#E5E5E5` | Section rules |
 | `disabled` | `#B2B2B2` | Disabled icons |
@@ -237,6 +237,55 @@ Strings live in one `en` file from day one, so other languages can be added late
 | Slideshow | 64px title fits; long titles wrap. |
 
 ---
+
+## 6a. Extreme aspect ratios (Reirista additions)
+
+irista only adapted to width. Reirista also adapts to height, so pages work on landscape
+phones, short windows, 21:9 and 32:9 monitors, 9:21 phones and rotated monitors:
+
+- **Footer at the bottom:** public pages use a full-height frame (`display: table`, since
+  irista's flex column has min-height bugs on IE11). On short pages the footer sits at the
+  bottom of the window; on long pages it follows the content.
+- **Row height cap:** in the browser, the row-filling threshold becomes
+  `max(minAR(width), (width − 2 × margin) ÷ (0.8 × height))`, so no grid row is taller than
+  80% of the screen. A lone photo is capped the same way. The server can't know the height,
+  so its first paint stays irista's 1024px layout, and at 1024×768 or taller the browser
+  layout is unchanged too.
+- **Viewer:** any portrait-shaped screen (aspect ≤ 1:1) uses irista's stacked layout, with
+  the info panel below, as it already did at 1024px and under. In the stacked layout the
+  script sizes the photo area to the photo: never taller than the screen, and without empty
+  space around a wide photo on a tall phone. Short screens drop the stage padding to fit
+  (88/56px under 820px tall, 60/16px under 620px, 52/8px on landscape phones).
+  Without JS, the CSS uses the photo's shape (`.wide` or `.tall`, set by the server).
+- **Landscape phones:** in the library, the bottom tab bar moves back into the header, and
+  the title block and slideshow title shrink.
+
+Covered by `tools/test/aspect_checks.py` (10 viewports, JS on and off).
+
+## 6b. Dark mode (Reirista addition)
+
+irista had no dark theme. Reirista's extends irista's own dark surfaces (the `#333` viewer
+and the `#0A0A0A` slideshow) to the rest of the site.
+
+- **Default: follow the system.** `web/static/css/dark.css` holds only colour overrides and
+  loads with `media="(prefers-color-scheme: dark)"`, so it needs no JavaScript and the light
+  theme never flashes first. 2014-era browsers don't know the query and stay light.
+- **Per-browser choice:** the footer (visitors) and Settings (owner) offer
+  Auto / Light / Dark. The choice is a cookie (`reirista_theme`), and the server renders the
+  stylesheet link to match: always loaded for Dark, not loaded for Light. Plain links, so it
+  works without JavaScript, and Dark works on the 2014 floor too.
+- **Head tags:** `color-scheme` (native form controls and scrollbars) and a `theme-color`
+  per scheme (`#CC0000` light, `#161616` dark).
+- **Palette:** page `#161616`, library `#121212`, surfaces `#1F1F1F`, lines `#333`,
+  text `#E6E6E6` / `#CFCFCF` / `#A3A3A3`, accent text `#FF5C5C`. The logo and buttons keep
+  irista red. The viewer is `#2B2B2B`, a touch deeper than irista's `#333`, so it reads
+  as a layer above the page.
+- **Contrast:** every text element in both themes meets WCAG AA (checked by
+  `tools/test/theme_checks.py`). The `•` separators are decorative and hidden from screen
+  readers.
+- **Light-mode muted grey (changed 2026-11-28):** irista's `#7F7F7F` was 4.0:1 on white and
+  3.5:1 on the `#F0F0F0` footer. Reirista uses `#6B6B6B`, the lightest grey that passes
+  AA on all three light backgrounds (5.3:1 on white, 5.1:1 on `#FAFAFA`, 4.7:1 on `#F0F0F0`).
 
 ## 7. Decisions
 

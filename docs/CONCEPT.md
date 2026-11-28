@@ -1,6 +1,6 @@
 # Reirista — Project Concept
 
-> Status: **concept only**. No app code yet. Waiting for a go-ahead before building.
+> Status: steps 1–3 done (UI spec, static frontend draft, backend MVP). Next: step 4, local hosting.
 
 ## 1. What it is
 
@@ -78,6 +78,7 @@ Pages must work on the oldest target first. Newer browsers get the same page.
 ```
 
 - **Go server with `html/template`:** one binary, server-rendered pages, no Node runtime in production.
+- **Pure-Go imaging:** thumbnails with `golang.org/x/image/draw` and EXIF via `goexif`, instead of libvips/LibRaw, so the binary is static (`CGO_ENABLED=0`) and runs on any Linux, NAS or Pi. RAW support (step 5) may add an optional external decoder.
 - **SQLite:** a single file in `data/`, ideal for one owner and easy to move.
 - **Local disk storage** by default. An S3-compatible option can be added later.
 - **Deploy:** Docker Compose as the primary target, with a standalone binary plus systemd

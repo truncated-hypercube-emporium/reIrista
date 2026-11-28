@@ -3,7 +3,8 @@
  * Compatibility floor: iOS 7 Safari, Android 4.4 browser, IE11 (Windows Phone 8.1).
  * Rules: no CSS variables, no grid, no @supports, no object-fit, no position:sticky.
  * Flexbox is always written with -webkit-box / -webkit-flex / -ms-flex prefixes.
- * Values are taken from irista's 2019 gallery stylesheet (see docs/UI-SPEC.md).
+ * Values are taken from irista's 2019 gallery stylesheet (see docs/UI-SPEC.md), except the
+ * muted grey: irista's #7F7F7F is darkened to #6B6B6B to meet WCAG AA contrast.
  */
 
 /* ---------- fonts (Montserrat, SIL OFL) ---------- */
@@ -47,7 +48,7 @@ html.lock, html.lock body { overflow: hidden; }
 .hdr-actions .act { float: left; margin: 0 7px; color: #595959; }
 .hdr-actions .act:hover { color: #EE0000; }
 .hdr-actions .act.disabled, .hdr-actions .act.disabled:hover { color: #B2B2B2; cursor: default; }
-.hdr-link { float: left; margin: 0 8px; font-size: 12px; font-weight: 400; line-height: 32px; color: #7F7F7F; }
+.hdr-link { float: left; margin: 0 8px; font-size: 12px; font-weight: 400; line-height: 32px; color: #6B6B6B; }
 .hdr-link:hover { color: #EE0000; }
 @media only screen and (max-width: 579px) { .hdr-actions { display: none; } }
 
@@ -57,7 +58,7 @@ html.lock, html.lock body { overflow: hidden; }
 @media screen and (max-width: 1023px) { .titleblock { width: 80%; } }
 .titleblock h1 { margin: 0; font-size: 39px; font-size: 3.9rem; font-weight: 400; line-height: 1.23;
   letter-spacing: -.3px; color: #595959; word-wrap: break-word; }
-.meta { margin: 0; font-size: 12px; font-size: 1.2rem; line-height: 1.67; color: #7F7F7F; }
+.meta { margin: 0; font-size: 12px; font-size: 1.2rem; line-height: 1.67; color: #6B6B6B; }
 .meta span { font-weight: 400; }
 .meta .dot { margin: 0 8px; color: #CCC; font-size: 13px; }
 @media only screen and (max-width: 414px) {
@@ -66,10 +67,10 @@ html.lock, html.lock body { overflow: hidden; }
 }
 
 .footer { min-height: 52px; }
-.footer-in { height: 20px; padding: 16px 4%; background: #F0F0F0; font-size: 12px; line-height: 20px; color: #7F7F7F; }
+.footer-in { height: 20px; padding: 16px 4%; background: #F0F0F0; font-size: 12px; line-height: 20px; color: #6B6B6B; }
 .footer-l { float: left; }
 .footer-r { float: right; }
-.footer a { color: #7F7F7F; }
+.footer a { color: #6B6B6B; }
 .footer a:hover { color: #595959; }
 .footer .slash { margin: 0 8px; }
 @media only screen and (max-width: 579px) {
@@ -111,13 +112,12 @@ html.lock, html.lock body { overflow: hidden; }
 .card-meta { display: block; padding: 10px 2px 0; text-align: left; }
 .card-title { display: block; font-size: 14px; font-weight: 400; color: #595959;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-count { display: block; font-size: 12px; color: #7F7F7F; }
+.card-count { display: block; font-size: 12px; color: #6B6B6B; }
 .jtile:hover .card-title { color: #EE0000; }
 
 .pager { padding: 8px 16px 0; text-align: center; font-size: 12px; font-weight: 400; }
 .pager a { display: inline-block; padding: 8px 16px; color: #595959; border: 1px solid #DDD; border-radius: 4px; }
 .pager a:hover { color: #EE0000; border-color: #EE0000; }
-html.js .pager { display: none; }
 
 /* ---------- photo viewer (irista detailPage) ---------- */
 .viewer { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1010; overflow: hidden;
@@ -152,7 +152,8 @@ html.js .pager { display: none; }
 .viewer.info-off .viewer-info { display: none; }
 .viewer.info-off .viewer-main { right: 0; }
 
-@media only screen and (max-width: 1024px) {
+/* stacked viewer: 1024px and under (irista), and any portrait-shaped screen (Reirista) */
+@media only screen and (max-width: 1024px), only screen and (max-aspect-ratio: 1/1) {
   .viewer { overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .viewer-main { position: relative; right: 0; height: 672px; height: -webkit-calc(100vh - 96px); height: calc(100vh - 96px); }
   .viewer-stage { top: 56px; bottom: 24px; left: 96px; right: 96px; }
@@ -188,8 +189,8 @@ html.js .pager { display: none; }
 .exif .ev { margin-left: 40px; }
 .exif .el { font-size: 12px; opacity: .7; }
 .exif .vv { opacity: .9; }
-.exif td.empty .icon { opacity: .35; }
-@media only screen and (max-width: 1024px) { .info { padding-right: 0; } }
+.exif td.nodata .icon { opacity: .35; }
+@media only screen and (max-width: 1024px), only screen and (max-aspect-ratio: 1/1) { .info { padding-right: 0; } }
 
 /* ---------- slideshow (irista slideshow-container) ---------- */
 .show { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2000; background: #0A0A0A; color: #FAFAFA; }
@@ -220,7 +221,7 @@ body.app { background: #FAFAFA; padding-top: 56px; }
   -webkit-box-shadow: 0 1px 4px rgba(0,0,0,.12); box-shadow: 0 1px 4px rgba(0,0,0,.12); text-align: center; }
 .apphdr .logo-lg { position: absolute; top: 0; left: 0; }
 .tabs { display: inline-block; height: 56px; }
-.tab { position: relative; float: left; height: 56px; padding: 0 22px; color: #7F7F7F; }
+.tab { position: relative; float: left; height: 56px; padding: 0 22px; color: #6B6B6B; }
 .tab .icon { margin-top: 12px; }
 .tab:hover { color: #595959; }
 .tab.on { color: #EE0000; }
@@ -230,7 +231,7 @@ body.app { background: #FAFAFA; padding-top: 56px; }
 .apphdr .right a, .apphdr .right button { float: left; margin-left: 8px; color: #595959; }
 .apphdr .right a:hover, .apphdr .right button:hover { color: #EE0000; }
 .apphdr .ptitle { display: none; }
-.datehdr { padding: 24px 16px 0; font-size: 12px; font-weight: 400; color: #7F7F7F; }
+.datehdr { padding: 24px 16px 0; font-size: 12px; font-weight: 400; color: #6B6B6B; }
 .datehdr + .jgrid { padding-top: 8px; }
 .datehdr b { font-weight: 500; color: #595959; }
 .fab { display: none; }
@@ -254,7 +255,7 @@ body.app { background: #FAFAFA; padding-top: 56px; }
 
 /* upload */
 .drop { margin: 32px 16px; padding: 64px 24px; border: 2px dashed #CCC; border-radius: 4px; background: #fff;
-  text-align: center; color: #7F7F7F; }
+  text-align: center; color: #6B6B6B; }
 .drop.over { border-color: #EE0000; color: #EE0000; }
 .drop .icon { width: 48px; height: 48px; margin: 0 auto 16px; color: #CCC; }
 .drop.over .icon { color: #EE0000; }
@@ -289,5 +290,156 @@ body.app { background: #FAFAFA; padding-top: 56px; }
 @media only screen and (min-width: 580px) { .tabbar { display: none; } }
 
 /* empty state */
-.empty { padding: 96px 24px; text-align: center; color: #7F7F7F; }
+.empty { padding: 96px 24px; text-align: center; color: #6B6B6B; }
 .empty .icon { width: 64px; height: 64px; margin: 0 auto 16px; color: #CCC; }
+
+/* ---------- server UI (step 3): notices, forms, login, selection without JS ---------- */
+.notice { position: relative; z-index: 30; padding: 12px 24px; background: #333; color: #fff; font-size: 13px; font-weight: 400; text-align: center; }
+.notice.err { background: #CC0000; }
+body.app .notice { z-index: 5; }
+
+.field { display: block; width: 100%; margin: 4px 0 16px; padding: 9px 12px; border: 1px solid #CCC; border-radius: 4px;
+  background: #fff; color: #333; font: inherit; font-size: 14px; -webkit-box-sizing: border-box; box-sizing: border-box;
+  -webkit-appearance: none; }
+.field:focus { border-color: #EE0000; outline: 0; }
+textarea.field { resize: vertical; }
+.lbl-block { display: block; font-size: 12px; font-weight: 400; color: #6B6B6B; }
+.check { display: inline-block; margin: 0 12px; font-size: 13px; color: #595959; }
+.btn { border: 0; }
+.btn-sm { margin-top: 0; padding: 8px 20px; }
+.btn-ghost { background: transparent; color: #595959; border: 1px solid #CCC; }
+.btn-ghost:hover { background: #fff; color: #EE0000; border-color: #EE0000; }
+.btn.danger, .btn-ghost.danger { color: #CC0000; }
+.danger-fill { background: #CC0000; }
+.inline-form { padding: 20px 16px 0; }
+.inline-form .field { display: inline-block; width: 280px; max-width: 100%; margin: 0 8px 8px 0; vertical-align: middle; }
+.inline-form .btn { vertical-align: middle; margin-bottom: 8px; }
+.narrow { max-width: 480px; padding: 0 16px; }
+.panel { margin: 32px 0 0; padding: 24px; background: #fff; border: 1px solid #E5E5E5; border-radius: 4px; }
+.panel h2 { margin-bottom: 16px; font-size: 18px; font-weight: 400; color: #595959; }
+.panel p { margin-bottom: 16px; color: #595959; }
+.form-err { margin-bottom: 16px; color: #CC0000; font-weight: 400; }
+.login { max-width: 360px; margin: 0 auto; padding: 48px 16px; }
+.login .panel { text-align: left; }
+.login .logo { margin-bottom: 24px; }
+.login .btn { width: 100%; margin-top: 8px; }
+.login .meta { margin-top: 16px; text-align: center; }
+body.login-page { padding-top: 0; }
+.doc { padding: 0 16px; }
+.license { max-width: 760px; margin: 0 auto; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 12px; color: #595959; }
+
+/* library tiles: the checkbox sits in .pick, the link fills the rest */
+.tlink { display: block; }
+.pick { cursor: pointer; }
+.pick input { position: absolute; top: 0; left: 0; width: 24px; height: 24px; margin: 0; opacity: 0; cursor: pointer; }
+.pick .on, .pick .off { display: block; }
+.pick .on { display: none; }
+.pick input:checked ~ .on { display: block; }
+.pick input:checked ~ .off { display: none; }
+.jtile.sel .pick .off { display: none; }
+.jtile.sel .pick .on { display: block; }
+html.no-js .pick, html.touch .pick { opacity: 1; }
+html.no-js .selbar { display: block; position: static; margin: 24px 16px; border-radius: 4px; }
+.selbar select { max-width: 160px; margin: 14px 0 0 16px; padding: 4px; border: 0; border-radius: 4px; font: inherit; font-size: 13px; float: left; }
+.selbar .acts button { position: relative; }
+.selbar .lbl { display: none; }
+html.no-js .selbar .lbl { display: inline; margin-left: 6px; vertical-align: 10px; font-size: 13px; }
+.selbar .acts button.danger { color: #FF9E9E; opacity: 1; }
+.info .edit .field { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); color: #fff; }
+.info .edit .field:focus { border-color: #fff; }
+.info .edit .btn { margin-top: 0; }
+
+.drop .to-album { margin-top: 12px; font-size: 13px; }
+.drop .to-album select { margin-left: 6px; font: inherit; }
+.queue .st { float: right; font-size: 12px; color: #6B6B6B; }
+.queue li.ok .st { color: #3c763d; }
+.queue li.fail .st { color: #CC0000; }
+.queue li.fail .bar i { background: #CC0000; }
+.queue-done { margin: 16px; font-size: 13px; color: #595959; }
+.queue-done a { color: #EE0000; }
+.empty h2 { margin-bottom: 8px; font-size: 18px; font-weight: 400; color: #595959; }
+.empty a { color: #EE0000; }
+.empty .btn { color: #fff; }
+
+
+/* ---------- full-height frame: footer sits at the bottom on short pages ----------
+ * irista used a flex column for this. display:table does the same job with no flexbox
+ * min-height bugs (IE11) and works everywhere on the 2014 floor: the top row takes all
+ * spare height, and the footer row shrinks to its content, whatever height that is.
+ */
+html, body { height: 100%; }
+body.app { height: auto; min-height: 100%; }
+.frame { display: table; width: 100%; height: 100%; table-layout: fixed; }
+.frame-top { display: table-row; height: 100%; }
+.frame-foot { display: table-row; height: 1px; }
+
+/* ---------- extreme aspect ratios ----------
+ * Short, wide viewports (landscape phones, 21:9 and 32:9 monitors, short windows) and
+ * tall, narrow ones (portrait phones such as 9:21, rotated monitors). The script sizes
+ * the viewer exactly; these rules are the no-JS version and set the paddings.
+ */
+@media only screen and (min-width: 1025px) and (max-height: 820px) {
+  .viewer-stage { top: 88px; bottom: 56px; }
+}
+@media only screen and (min-width: 1025px) and (max-height: 620px) {
+  .viewer-stage { top: 60px; bottom: 16px; left: 80px; right: 80px; }
+  .viewer-main { min-height: 0; }
+  .viewer-info { top: 56px; }
+}
+/* stacked viewer (1024 and under) on short screens: the photo gets the whole height */
+@media only screen and (max-width: 1024px) and (max-height: 600px) {
+  .viewer-main { min-height: 0; height: 100vh; }
+  .viewer-stage { top: 52px; bottom: 8px; left: 72px; right: 72px; }
+  .viewer-nav { width: 40px; height: 40px; margin-top: -20px; }
+  .viewer-nav .icon { width: 24px; height: 24px; }
+  .viewer-nav.prev { left: 16px; } .viewer-nav.next { right: 16px; }
+}
+/* stacked viewer on tall, narrow screens: no-JS fallback sized for a 3:2 photo,
+   so the info panel isn't pushed far below a sea of grey */
+@media only screen and (max-aspect-ratio: 3/5) {
+  .viewer.wide .viewer-main { min-height: 0; height: 80vw; height: -webkit-calc(66vw + 96px); height: calc(66vw + 96px); }
+}
+/* slideshow title on short screens */
+@media only screen and (max-height: 480px) {
+  .show-title { margin-top: -40px; }
+  .show-title h2 { font-size: 36px; line-height: 42px; letter-spacing: -.8px; }
+  .show-title p { margin-top: 8px; font-size: 18px; }
+  .show-ctl { top: 12px; right: 12px; }
+}
+/* short public pages: less air around the title on landscape phones */
+@media only screen and (max-height: 480px) {
+  .titleblock { margin: 28px auto 24px; }
+}
+/* library on landscape phones: no room for both a bottom tab bar and the header,
+   so the tabs move back into the header (like the desktop layout) */
+@media only screen and (max-width: 579px) and (max-height: 480px) {
+  .tabbar { display: none; }
+  body.app { padding-bottom: 0; }
+  .apphdr .ptitle { display: none; }
+  .apphdr .tabs { display: inline-block; }
+  .apphdr .tab { padding: 0 14px; }
+  .fab { bottom: 16px; width: 44px; height: 44px; }
+  .fab .icon { width: 24px; height: 24px; margin: 10px; }
+}
+@media only screen and (max-height: 480px) {
+  .selbar { height: 48px; line-height: 48px; }
+  .selbar .acts button { margin-top: 8px; }
+  .selbar select { margin-top: 10px; }
+}
+
+/* ---------- theme picker (footer and settings); dark colours are in dark.css ---------- */
+.theme-pick a { margin-left: 6px; color: #6B6B6B; }
+.theme-pick a.on { color: #333; font-weight: 400; }
+.theme-pick a:hover { color: #EE0000; }
+.theme-pick-lg { font-size: 14px; }
+.theme-pick-lg a { display: inline-block; margin: 0 4px 0 8px; padding: 4px 12px; border: 1px solid #CCC; border-radius: 4px; }
+.theme-pick-lg a.on { border-color: #EE0000; }
+@media only screen and (max-width: 579px) { .footer-r .theme-pick a { margin: 0 4px; } }
+
+/* selection bar on narrow phones (under 414px): count, album picker and actions on one line */
+@media only screen and (max-width: 413px) {
+  .selbar { padding: 0 8px; }
+  .selbar .n { font-size: 12px; }
+  .selbar select { max-width: 96px; margin-left: 8px; }
+  .selbar .acts button { margin-left: 8px; }
+}
