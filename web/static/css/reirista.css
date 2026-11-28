@@ -1,0 +1,293 @@
+/*
+ * Reirista: irista-faithful styles. AGPL-3.0.
+ * Compatibility floor: iOS 7 Safari, Android 4.4 browser, IE11 (Windows Phone 8.1).
+ * Rules: no CSS variables, no grid, no @supports, no object-fit, no position:sticky.
+ * Flexbox is always written with -webkit-box / -webkit-flex / -ms-flex prefixes.
+ * Values are taken from irista's 2019 gallery stylesheet (see docs/UI-SPEC.md).
+ */
+
+/* ---------- fonts (Montserrat, SIL OFL) ---------- */
+@font-face { font-family: "Montserrat"; font-weight: 300; font-style: normal;
+  src: url(../fonts/Montserrat-Light.woff) format("woff"), url(../fonts/Montserrat-Light.ttf) format("truetype"); }
+@font-face { font-family: "Montserrat"; font-weight: 400; font-style: normal;
+  src: url(../fonts/Montserrat-Regular.woff) format("woff"), url(../fonts/Montserrat-Regular.ttf) format("truetype"); }
+@font-face { font-family: "Montserrat"; font-weight: 500; font-style: normal;
+  src: url(../fonts/Montserrat-Medium.woff) format("woff"), url(../fonts/Montserrat-Medium.ttf) format("truetype"); }
+
+/* ---------- base ---------- */
+html { font-size: 10px; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: rgba(0,0,0,0); }
+body { margin: 0; background: #fff; color: #333;
+  font-family: Montserrat, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 14px; line-height: 1.42857143; font-weight: 300;
+  text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4, p { margin: 0; }
+a { color: inherit; text-decoration: none; }
+b, strong { font-weight: 500; }
+img { border: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
+.js-only { display: none !important; }
+html.js .js-only { display: block !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+html.lock, html.lock body { overflow: hidden; }
+
+.icon { display: block; width: 32px; height: 32px; fill: currentColor; }
+.icon-24 { width: 24px; height: 24px; }
+
+/* ---------- logo (Reirista's own mark, placed where irista put its own) ---------- */
+.logo { display: inline-block; width: 32px; height: 32px; background: #CC0000; color: #fff; text-align: center;
+  font-weight: 500; font-size: 17px; line-height: 32px; white-space: nowrap; }
+.logo-lg { width: 56px; height: 56px; font-size: 24px; line-height: 56px; }
+
+/* ---------- public page frame (irista #sharedGalleryContainer) ---------- */
+.hdr { height: 56px; background: #fff; }
+.hdr-in { position: relative; height: 32px; margin: 12px 24px 0; }
+.hdr-logo { float: left; height: 32px; }
+.hdr-actions { float: right; height: 32px; padding-right: 12px; }
+.hdr-actions .act { float: left; margin: 0 7px; color: #595959; }
+.hdr-actions .act:hover { color: #EE0000; }
+.hdr-actions .act.disabled, .hdr-actions .act.disabled:hover { color: #B2B2B2; cursor: default; }
+.hdr-link { float: left; margin: 0 8px; font-size: 12px; font-weight: 400; line-height: 32px; color: #7F7F7F; }
+.hdr-link:hover { color: #EE0000; }
+@media only screen and (max-width: 579px) { .hdr-actions { display: none; } }
+
+.main { max-width: 1440px; margin: 0 auto 80px; }
+
+.titleblock { width: 66.66%; padding: 0 16px; margin: 56px auto 44px; cursor: default; }
+@media screen and (max-width: 1023px) { .titleblock { width: 80%; } }
+.titleblock h1 { margin: 0; font-size: 39px; font-size: 3.9rem; font-weight: 400; line-height: 1.23;
+  letter-spacing: -.3px; color: #595959; word-wrap: break-word; }
+.meta { margin: 0; font-size: 12px; font-size: 1.2rem; line-height: 1.67; color: #7F7F7F; }
+.meta span { font-weight: 400; }
+.meta .dot { margin: 0 8px; color: #CCC; font-size: 13px; }
+@media only screen and (max-width: 414px) {
+  .titleblock { width: auto; margin: 32px 0 28px; }
+  .titleblock h1 { font-size: 28px; }
+}
+
+.footer { min-height: 52px; }
+.footer-in { height: 20px; padding: 16px 4%; background: #F0F0F0; font-size: 12px; line-height: 20px; color: #7F7F7F; }
+.footer-l { float: left; }
+.footer-r { float: right; }
+.footer a { color: #7F7F7F; }
+.footer a:hover { color: #595959; }
+.footer .slash { margin: 0 8px; }
+@media only screen and (max-width: 579px) {
+  .footer-in { height: auto; padding: 16px 0; text-align: center; }
+  .footer-l, .footer-r { float: none; display: block; margin: 8px 0; }
+  .footer .slash { display: none; }
+  .footer-r a { display: inline-block; margin: 0 8px; }
+}
+
+/* ---------- justified grid (irista rowLayoutService, server-rendered rows) ----------
+ * Each tile's flex-grow is its aspect ratio and its flex-basis is 0, with content-box
+ * padding as the gutter. Free space is then split in proportion to aspect ratio, so
+ * every tile in a row gets the same height (the .ratio box sets height = width / aspect).
+ * The gutter is irista's getImageMargin: 16px, 12px under 769px, 8px under 415px.
+ */
+.jgrid { position: relative; padding: 16px 16px 0; }
+.jrow { display: -webkit-box; display: -webkit-flex; display: -ms-flexbox; display: flex;
+  margin-bottom: 16px; overflow: hidden; }
+.jtile, .jspace { position: relative; display: block; float: left;
+  -webkit-box-sizing: content-box; box-sizing: content-box; padding-right: 16px; }
+.jtile:last-child, .jspace:last-child { padding-right: 0; }
+.jspace { padding-right: 0; }
+.ratio { position: relative; display: block; height: 0; overflow: hidden; background: #CCC; }
+.ratio img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block;
+  opacity: 1; -webkit-transition: opacity .2s ease; transition: opacity .2s ease; }
+.ratio img.lazy { opacity: 0; }
+.jtile { cursor: pointer; min-width: 0; overflow: hidden; }
+.jtile:focus { outline: 2px solid #EE0000; outline-offset: -2px; }
+.jsingle { margin: 0 auto; }
+@media only screen and (max-width: 768px) {
+  .jgrid { padding: 12px 12px 0; } .jrow { margin-bottom: 12px; } .jtile { padding-right: 12px; }
+}
+@media only screen and (max-width: 414px) {
+  .jgrid { padding: 8px 8px 0; } .jrow { margin-bottom: 8px; } .jtile { padding-right: 8px; }
+}
+.jtile .badge { position: absolute; right: 8px; bottom: 8px; color: #fff; opacity: .9; }
+
+/* album card: tile plus caption, used on the portfolio home and the library Albums tab */
+.card-meta { display: block; padding: 10px 2px 0; text-align: left; }
+.card-title { display: block; font-size: 14px; font-weight: 400; color: #595959;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card-count { display: block; font-size: 12px; color: #7F7F7F; }
+.jtile:hover .card-title { color: #EE0000; }
+
+.pager { padding: 8px 16px 0; text-align: center; font-size: 12px; font-weight: 400; }
+.pager a { display: inline-block; padding: 8px 16px; color: #595959; border: 1px solid #DDD; border-radius: 4px; }
+.pager a:hover { color: #EE0000; border-color: #EE0000; }
+html.js .pager { display: none; }
+
+/* ---------- photo viewer (irista detailPage) ---------- */
+.viewer { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1010; overflow: hidden;
+  background: #333; color: #fff; }
+.viewer-bg, .viewer-shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.viewer-bg { display: none; background-size: cover; background-position: center; background-repeat: no-repeat;
+  -webkit-filter: blur(50px); filter: blur(50px); -webkit-transform: scale(1.15); transform: scale(1.15); }
+.viewer-shade { background: #333; opacity: .7; }
+@media only screen and (min-width: 1025px) { html.desktop .viewer-bg { display: block; } }
+
+.viewer-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; height: 32px; padding: 12px 24px;
+  -webkit-box-sizing: content-box; box-sizing: content-box; }
+.viewer-bar .back { float: left; padding: 4px 0; color: #fff; opacity: .7; }
+.viewer-bar .tools { float: right; }
+.viewer-bar .tools .tool { float: left; margin-left: 20px; color: #fff; opacity: .7; }
+.viewer-bar .back:hover, .viewer-bar .tools .tool:hover { opacity: 1; }
+.viewer-bar .tools .tool.on { opacity: 1; }
+
+.viewer-main { position: absolute; top: 0; bottom: 0; left: 0; right: 416px; z-index: 1; min-height: 480px; }
+.viewer-stage { position: absolute; top: 128px; bottom: 128px; left: 96px; right: 96px; }
+.viewer-stage img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto;
+  width: auto; height: auto; max-width: 100%; max-height: 100%; display: block; }
+.viewer-nav { position: absolute; top: 50%; z-index: 2; width: 48px; height: 48px; margin-top: -24px;
+  border-radius: 50%; background: #595959; color: #fff; }
+.viewer-nav .icon { width: 32px; height: 32px; margin: 8px; }
+.viewer-nav.prev { left: 24px; }
+.viewer-nav.next { right: 24px; }
+.viewer-nav:hover { background: #6b6b6b; }
+
+.viewer-info { position: absolute; top: 56px; right: 0; bottom: 0; z-index: 3; width: 400px; padding-left: 8px;
+  overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+.viewer.info-off .viewer-info { display: none; }
+.viewer.info-off .viewer-main { right: 0; }
+
+@media only screen and (max-width: 1024px) {
+  .viewer { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .viewer-main { position: relative; right: 0; height: 672px; height: -webkit-calc(100vh - 96px); height: calc(100vh - 96px); }
+  .viewer-stage { top: 56px; bottom: 24px; left: 96px; right: 96px; }
+  .viewer-info { position: relative; top: auto; right: auto; bottom: auto; width: 408px; margin: 0 auto;
+    padding: 24px 0 48px; overflow: visible; }
+  .viewer.info-off .viewer-info { display: block; }
+  html.js .viewer .info-toggle { display: none !important; } /* panel always shows below the photo */
+}
+@media only screen and (max-width: 600px) {
+  .viewer-stage { left: 0; right: 0; }
+  .viewer-nav { width: 40px; height: 40px; margin-top: -20px; background: rgba(89,89,89,.6); }
+  .viewer-nav .icon { width: 24px; height: 24px; }
+  .viewer-nav.prev { left: 8px; } .viewer-nav.next { right: 8px; }
+  .viewer-info { width: auto; padding: 24px 32px 48px; }
+  .viewer-bar { padding: 12px 16px; }
+}
+
+/* info panel (irista infoPanel) */
+.info { padding-right: 16px; color: #fff; }
+.info-title { margin-bottom: 32px; font-size: 18px; font-weight: 500; letter-spacing: -.3px; }
+.info .section { border-bottom: 1px solid rgba(255,255,255,.3); padding-bottom: 24px; margin-bottom: 24px; }
+.info .section:last-child { border-bottom: 0; padding-bottom: 0; }
+.info .sub { margin-bottom: 6px; font-size: 12px; font-weight: 400; line-height: 1.33; opacity: .7; }
+.info .val { font-size: 14px; line-height: 1.43; color: rgba(255,255,255,.9); word-wrap: break-word; }
+.info .val + .sub, .info .val + table { margin-top: 16px; }
+.info .ptitle { font-size: 14px; font-weight: 500; }
+.info table { width: 100%; border-collapse: collapse; margin-left: -8px; }
+.info th, .info td { padding: 0 8px 12px; text-align: left; vertical-align: top; font-weight: 300; }
+.info th { font-weight: 400; }
+.info tr:last-child td { padding-bottom: 0; }
+.exif td { position: relative; width: 50%; padding-bottom: 20px; }
+.exif .icon { position: absolute; top: 50%; left: 8px; margin-top: -12px; width: 24px; height: 24px; color: #fff; }
+.exif .ev { margin-left: 40px; }
+.exif .el { font-size: 12px; opacity: .7; }
+.exif .vv { opacity: .9; }
+.exif td.empty .icon { opacity: .35; }
+@media only screen and (max-width: 1024px) { .info { padding-right: 0; } }
+
+/* ---------- slideshow (irista slideshow-container) ---------- */
+.show { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2000; background: #0A0A0A; color: #FAFAFA; }
+.show-slide { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0;
+  -webkit-transition: opacity 1s ease; transition: opacity 1s ease; }
+.show-slide.on { opacity: 1; }
+.show-slide img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto; max-width: 100%; max-height: 100%; }
+.show-title { position: absolute; top: 50%; left: 0; right: 0; margin-top: -60px; padding: 0 24px; text-align: center; }
+.show-title h2 { font-size: 64px; font-weight: 500; line-height: 72px; letter-spacing: -1.5px; }
+.show-title p { margin-top: 16px; font-size: 24px; line-height: 32px; }
+@media only screen and (max-width: 600px) {
+  .show-title h2 { font-size: 36px; line-height: 42px; letter-spacing: -.8px; }
+  .show-title p { font-size: 18px; }
+}
+.show-ctl { position: absolute; top: 24px; right: 28px; z-index: 3; height: 48px; opacity: 1;
+  -webkit-transition: opacity .6s ease; transition: opacity .6s ease; }
+.show-ctl.idle { opacity: 0; }
+.show-ctl .grp { float: left; padding: 8px; background: rgba(75,79,96,.3); }
+.show-ctl .grp.main { border-radius: 8px 0 0 8px; margin-right: 1px; }
+.show-ctl .grp.side { border-radius: 0 8px 8px 0; }
+.show-ctl button { float: left; width: 32px; height: 32px; border-radius: 50%; color: #fff; }
+.show-ctl button .icon { width: 24px; height: 24px; margin: 4px; }
+.show-ctl button:hover { background: #fff; color: #0A0A0A; }
+
+/* ---------- owner library (admin, [approx]) ---------- */
+body.app { background: #FAFAFA; padding-top: 56px; }
+.apphdr { position: fixed; top: 0; left: 0; right: 0; z-index: 10; height: 56px; background: #fff;
+  -webkit-box-shadow: 0 1px 4px rgba(0,0,0,.12); box-shadow: 0 1px 4px rgba(0,0,0,.12); text-align: center; }
+.apphdr .logo-lg { position: absolute; top: 0; left: 0; }
+.tabs { display: inline-block; height: 56px; }
+.tab { position: relative; float: left; height: 56px; padding: 0 22px; color: #7F7F7F; }
+.tab .icon { margin-top: 12px; }
+.tab:hover { color: #595959; }
+.tab.on { color: #EE0000; }
+.tab.on:after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #EE0000; }
+.tab .lbl { display: none; }
+.apphdr .right { position: absolute; top: 12px; right: 16px; }
+.apphdr .right a, .apphdr .right button { float: left; margin-left: 8px; color: #595959; }
+.apphdr .right a:hover, .apphdr .right button:hover { color: #EE0000; }
+.apphdr .ptitle { display: none; }
+.datehdr { padding: 24px 16px 0; font-size: 12px; font-weight: 400; color: #7F7F7F; }
+.datehdr + .jgrid { padding-top: 8px; }
+.datehdr b { font-weight: 500; color: #595959; }
+.fab { display: none; }
+
+/* selection tick on library tiles */
+.pick { position: absolute; top: 8px; left: 8px; z-index: 2; width: 24px; height: 24px; color: #EE0000; opacity: 0;
+  -webkit-transition: opacity .15s; transition: opacity .15s; }
+.pick .icon { width: 24px; height: 24px; }
+.pick .on { display: none; }
+.jtile:hover .pick, .selecting .pick { opacity: 1; }
+.jtile.sel .pick .on { display: block; }
+.jtile.sel .pick .off { display: none; }
+.jtile.sel .ratio { outline: 3px solid #EE0000; outline-offset: -3px; }
+.selbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: none; height: 56px; padding: 0 16px;
+  background: #333; color: #fff; font-size: 14px; line-height: 56px; }
+.selecting .selbar { display: block; }
+.selbar .n { float: left; font-weight: 400; }
+.selbar .acts { float: right; }
+.selbar .acts button { float: left; margin: 12px 0 0 16px; color: #fff; opacity: .8; }
+.selbar .acts button:hover { opacity: 1; }
+
+/* upload */
+.drop { margin: 32px 16px; padding: 64px 24px; border: 2px dashed #CCC; border-radius: 4px; background: #fff;
+  text-align: center; color: #7F7F7F; }
+.drop.over { border-color: #EE0000; color: #EE0000; }
+.drop .icon { width: 48px; height: 48px; margin: 0 auto 16px; color: #CCC; }
+.drop.over .icon { color: #EE0000; }
+.drop h2 { margin-bottom: 8px; font-size: 18px; font-weight: 400; color: #595959; }
+.btn { display: inline-block; margin-top: 20px; padding: 10px 32px; border-radius: 4px; background: #EE0000; color: #fff;
+  font-size: 12px; font-weight: 500; letter-spacing: .5px; text-transform: uppercase; cursor: pointer; }
+.btn:hover { background: #CC0000; }
+.btn input { position: absolute; left: -9999px; }
+.queue { margin: 0 16px; padding: 0; list-style: none; }
+.queue li { padding: 10px 0; border-bottom: 1px solid #E5E5E5; font-size: 13px; color: #595959; }
+.queue .bar { height: 2px; margin-top: 8px; background: #E5E5E5; }
+.queue .bar i { display: block; height: 2px; background: #EE0000; }
+
+/* library on phones: irista's mobile header (centered title, 2px accent rule, floating add button) */
+@media only screen and (max-width: 579px) {
+  .apphdr { border-bottom: 2px solid #EE0000; -webkit-box-shadow: none; box-shadow: none; }
+  .apphdr .logo-lg, .apphdr .tabs { display: none; }
+  .apphdr .ptitle { display: block; font-size: 20px; font-weight: 400; line-height: 56px; color: #595959; }
+  .apphdr .right .add { display: none; }
+  .datehdr { padding: 20px 12px 0; font-size: 15px; }
+  .fab { display: block; position: fixed; right: 16px; bottom: 16px; z-index: 15; width: 52px; height: 52px;
+    border: 2px solid #CC0000; border-radius: 50%; background: #fff; color: #CC0000;
+    -webkit-box-shadow: 0 2px 6px rgba(0,0,0,.2); box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+  .fab .icon { width: 28px; height: 28px; margin: 12px; }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 14; height: 48px; background: #fff;
+    border-top: 1px solid #E5E5E5; text-align: center; }
+  .tabbar .tab { float: none; display: inline-block; height: 48px; padding: 0 28px; }
+  .tabbar .tab .icon { margin-top: 8px; }
+  body.app { padding-top: 58px; padding-bottom: 56px; }
+  .fab { bottom: 64px; }
+}
+@media only screen and (min-width: 580px) { .tabbar { display: none; } }
+
+/* empty state */
+.empty { padding: 96px 24px; text-align: center; color: #7F7F7F; }
+.empty .icon { width: 64px; height: 64px; margin: 0 auto 16px; color: #CCC; }

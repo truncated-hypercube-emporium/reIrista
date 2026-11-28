@@ -1,0 +1,48 @@
+from playwright.sync_api import sync_playwright
+B = "http://127.0.0.1:8765/"
+ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)
+with sync_playwright() as p:
+    br = p.chromium.launch(); pg = br.new_page(viewport={"width": 1440, "height": 900})
+    errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(B + "a/ring-road/index.html"); pg.wait_for_timeout(300)
+    pg.mouse.wheel(0, 900); pg.wait_for_timeout(300)
+    y0 = pg.evaluate("window.pageYOffset")
+    pg.click(".jrow:nth-child(3) .jtile >> nth=0"); pg.wait_for_selector("#viewer"); pg.wait_for_timeout(200)
+    u1 = pg.url; ok(u1.endswith(".html"), "tile opens viewer overlay and pushes URL (%s)" % u1.split('/')[-1])
+    ok(pg.evaluate("document.querySelectorAll('.jgrid').length") == 1, "grid stays under the overlay")
+    pg.keyboard.press("ArrowRight"); pg.wait_for_timeout(400); u2 = pg.url
+    ok(u2 != u1, "right arrow goes to next photo (%s)" % u2.split('/')[-1])
+    pg.keyboard.press("i"); pg.wait_for_timeout(100)
+    ok(pg.evaluate("document.querySelector('#viewer').className.indexOf('info-off')>-1"), "i hides the info panel")
+    pg.keyboard.press("i")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(400)
+    ok(pg.query_selector("#viewer") is None and pg.url.endswith("index.html"), "Esc closes the overlay and restores album URL")
+    ok(abs(pg.evaluate("window.pageYOffset") - y0) < 5, "scroll position restored (%d vs %d)" % (pg.evaluate("window.pageYOffset"), y0))
+    pg.click(".jrow:nth-child(1) .jtile >> nth=0"); pg.wait_for_selector("#viewer")
+    pg.go_back(); pg.wait_for_timeout(400)
+    ok(pg.query_selector("#viewer") is None, "browser Back closes the overlay")
+    # slideshow
+    pg.evaluate("window.scrollTo(0,0)"); pg.click(".slideshow"); pg.wait_for_timeout(300)
+    ok(pg.evaluate("!!document.querySelector('.show .show-t.on h2') && document.querySelector('.show h2').textContent") == "Ring Road, Iceland", "slideshow opens on the title slide")
+    pg.wait_for_timeout(3600)
+    ok(pg.evaluate("!!document.querySelector('.show .show-a.on, .show .show-b.on')"), "slideshow advances to the first photo after 3 s")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
+    ok(pg.query_selector(".show") is None, "Esc closes the slideshow")
+    # library selection
+    pg.goto(B + "admin/index.html"); pg.wait_for_timeout(300)
+    pg.hover(".jtile >> nth=1"); pg.click(".jtile >> nth=1 >> .pick"); pg.wait_for_timeout(100)
+    ok(pg.evaluate("document.body.className.indexOf('selecting')>-1"), "tick selects a photo and shows the selection bar")
+    pg.click(".jtile >> nth=2"); pg.wait_for_timeout(100)
+    ok(pg.inner_text(".selbar .n") == "2 items selected" and pg.query_selector("#viewer") is None, "click while selecting adds to selection, does not open viewer")
+    pg.click(".sel-clear"); pg.wait_for_timeout(100)
+    ok(pg.evaluate("document.querySelectorAll('.jtile.sel').length") == 0, "clear selection")
+    # upload list
+    pg.goto(B + "admin/upload.html"); pg.set_input_files("#files", files=[{"name": "IMG_0001.CR2", "mimeType": "image/x-canon-cr2", "buffer": b"x" * 4096}])
+    pg.wait_for_timeout(200); ok("IMG_0001.CR2" in pg.inner_text(".queue"), "chosen files appear in the upload queue")
+    # standalone photo page, no JS
+    ctx = br.new_context(java_script_enabled=False, viewport={"width": 1024, "height": 768}); q = ctx.new_page()
+    q.goto(B + "a/ring-road/p003.html"); q.click(".viewer-nav.next"); ok(q.url.endswith("p004.html"), "no-JS: next link loads next photo page")
+    q.click(".back"); ok(q.url.endswith("/index.html"), "no-JS: back link returns to album")
+    lazy = q.evaluate("document.querySelectorAll('noscript').length"); ok(lazy > 0, "no-JS: lazy tiles have <noscript> fallbacks (%d)" % lazy)
+    print("page errors:", errs or "none")
+    br.close()

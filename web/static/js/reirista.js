@@ -1,0 +1,437 @@
+/*
+ * Reirista front-end enhancements. AGPL-3.0.
+ *
+ * Hand-written ES5 for 2014-era browsers (iOS 7, Android 4.4, IE11). No let/const,
+ * arrow functions, classes, template strings, Promise, fetch or modules.
+ * Every page already works without this file: it only adds the grid reflow,
+ * lazy loading, the viewer overlay, the slideshow and library interactions.
+ */
+(function (window, document) {
+  "use strict";
+
+  var docEl = document.documentElement;
+  if (!document.querySelector || !window.addEventListener) { return; } // pre-2012 browsers: plain HTML
+
+  // ---------------------------------------------------------------- helpers
+  function hasClass(el, c) { return (" " + el.className + " ").indexOf(" " + c + " ") > -1; }
+  function addClass(el, c) { if (!hasClass(el, c)) { el.className = (el.className ? el.className + " " : "") + c; } }
+  function removeClass(el, c) {
+    el.className = (" " + el.className + " ").replace(" " + c + " ", " ").replace(/^\s+|\s+$/g, "");
+  }
+  function toggleClass(el, c, on) { if (on) { addClass(el, c); } else { removeClass(el, c); } }
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function closest(el, c) {
+    while (el && el !== document) { if (el.nodeType === 1 && hasClass(el, c)) { return el; } el = el.parentNode; }
+    return null;
+  }
+  function debounce(fn, ms) {
+    var t;
+    return function () { clearTimeout(t); t = setTimeout(fn, ms); };
+  }
+  function throttle(fn, ms) {
+    var last = 0, t;
+    return function () {
+      var now = +new Date();
+      clearTimeout(t);
+      if (now - last >= ms) { last = now; fn(); } else { t = setTimeout(function () { last = +new Date(); fn(); }, ms); }
+    };
+  }
+  function get(url, ok, fail) {
+    var x = new XMLHttpRequest();
+    x.open("GET", url, true);
+    x.onreadystatechange = function () {
+      if (x.readyState !== 4) { return; }
+      if (x.status === 200 || (x.status === 0 && x.responseText)) { ok(x.responseText); } else if (fail) { fail(); }
+    };
+    x.send(null);
+  }
+  function store(key, val) {
+    try {
+      if (val === undefined) { return window.localStorage.getItem(key); }
+      window.localStorage.setItem(key, val);
+    } catch (e) { /* private mode on old Safari throws */ }
+    return null;
+  }
+  function viewportH() { return window.innerHeight || docEl.clientHeight; }
+  function readJSON(id) {
+    var el = document.getElementById(id);
+    if (!el || !window.JSON) { return null; }
+    try { return JSON.parse(el.textContent || el.innerText); } catch (e) { return null; }
+  }
+
+  // feature classes
+  docEl.className = docEl.className.replace(/\bno-js\b/, "js");
+  var isTouch = "ontouchstart" in window || (window.navigator.msMaxTouchPoints > 0);
+  addClass(docEl, isTouch ? "touch" : "desktop");
+
+  // ---------------------------------------------------------------- justified grid
+  // Port of irista's rowLayoutService.calcLayout (Aug 2019 build). The constants are
+  // irista's own. The server runs the same algorithm (tools/layout.py) at 1024px for
+  // the first paint; this re-runs it at the real width.
+  var Layout = {
+    GRID_BREAKPOINT: 1024, GRID_COLUMNS: 12, SMALL_GRID_COLUMNS: 10,
+    SINGLE_PORTRAIT: 6, SINGLE_LANDSCAPE: 10, PANORAMA: 2.5,
+    margin: function (w) { return w < 415 ? 8 : w < 769 ? 12 : 16; },
+    minAR: function (w) { return w < 415 ? 0 : w < 769 ? 1 : w < 1025 ? 3 : w < 1281 ? 4 : w < 1441 ? 5 : 5.5; },
+    singleWidth: function (ar, w) {
+      var cols = w >= this.GRID_BREAKPOINT ? this.GRID_COLUMNS : this.SMALL_GRID_COLUMNS;
+      if (ar > this.PANORAMA) { return w; }
+      return ar >= 1 ? w * this.SINGLE_LANDSCAPE / cols : w * this.SINGLE_PORTRAIT / cols;
+    },
+    // ars: array of aspect ratios. mode "gallery" = irista calcLayout (shared albums);
+    // mode "image" = irista calcImageLayout (library timeline: always clamps, never centres).
+    // Returns rows: {start, count, sum, ar (effective), single}
+    rows: function (ars, w, mode) {
+      var minAR = this.minAR(w), maxAR = 3 * minAR, rows = [], start = 0, sum = 0, n = ars.length, i, a, eff, count;
+      var image = mode === "image";
+      for (i = 0; i < n; i++) {
+        a = ars[i] === undefined ? 1 : (ars[i] === 0 ? 0.2 : ars[i]);
+        sum += a;
+        if (sum >= minAR || i === n - 1) {
+          count = i - start + 1;
+          if (image) {
+            if (sum <= maxAR) { eff = Math.max(sum, minAR); }
+            else { if (count > 1) { sum -= a; count -= 1; i -= 1; } eff = sum; }
+          } else {
+            if (sum > maxAR && count > 1) { sum -= a; count -= 1; i -= 1; }
+            eff = start > 0 ? Math.max(sum, minAR) : sum; // irista: no clamp for the first row
+          }
+          rows.push({ start: start, count: count, sum: sum, ar: eff, single: !image && count === 1 && n === 1 });
+          start = i + 1; sum = 0;
+        }
+      }
+      return rows;
+    }
+  };
+  window.ReiristaLayout = Layout;
+
+  function tileFlex(el, grow) {
+    var s = el.style;
+    s.webkitBoxFlex = grow; s.webkitFlex = grow + " 1 0px"; s.msFlex = grow + " 1 0px"; s.flex = grow + " 1 0px";
+  }
+
+  function layoutGrid(grid, force) {
+    var w = grid.clientWidth;
+    if (!w) { return; }
+    var key = Layout.minAR(w) + "|" + (w >= Layout.GRID_BREAKPOINT);
+    if (!force && grid.getAttribute("data-band") === key) { return; }
+    grid.setAttribute("data-band", key);
+    var tiles = $$(".jtile", grid), ars = [], i, j;
+    for (i = 0; i < tiles.length; i++) { ars.push(parseFloat(tiles[i].getAttribute("data-ar")) || 1); }
+    var rows = Layout.rows(ars, w, grid.getAttribute("data-mode")), frag = document.createDocumentFragment();
+    for (i = 0; i < rows.length; i++) {
+      var r = rows[i], row = document.createElement("div");
+      row.className = "jrow";
+      if (r.single) {
+        var t = tiles[r.start], inner = w - 2 * Layout.margin(w), sw = Math.min(Layout.singleWidth(ars[r.start], w), inner);
+        row.className = "jrow jsingle-row";
+        row.style.display = "block";
+        t.style.cssText = "float:none;padding-right:0;margin:0 auto;width:" + (sw / inner * 100).toFixed(3) + "%";
+        row.appendChild(t);
+      } else {
+        for (j = r.start; j < r.start + r.count; j++) {
+          tiles[j].style.cssText = "width:" + (ars[j] / r.ar * 100).toFixed(3) + "%";
+          tileFlex(tiles[j], (ars[j] / r.ar * 100).toFixed(4)); // grow sums to 100: a sum under 1 would leave space unfilled
+          row.appendChild(tiles[j]);
+        }
+        if (r.ar > r.sum + 0.0001) { // short last row keeps normal height
+          var sp = document.createElement("span");
+          sp.className = "jspace";
+          sp.style.width = ((r.ar - r.sum) / r.ar * 100).toFixed(3) + "%";
+          tileFlex(sp, ((r.ar - r.sum) / r.ar * 100).toFixed(4));
+          row.appendChild(sp);
+        }
+      }
+      frag.appendChild(row);
+    }
+    var old = $$(".jrow", grid);
+    for (i = 0; i < old.length; i++) { old[i].parentNode.removeChild(old[i]); }
+    grid.insertBefore(frag, grid.firstChild);
+  }
+
+  function layoutAll(force) {
+    var grids = $$(".jgrid");
+    for (var i = 0; i < grids.length; i++) { layoutGrid(grids[i], force); }
+    lazyCheck();
+  }
+
+  // ---------------------------------------------------------------- lazy images
+  // irista loaded tiles 500px ahead of the viewport (infinite-scroll distance=500).
+  function lazyCheck() {
+    var imgs = $$("img.lazy[data-src]"), h = viewportH();
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i], r = img.getBoundingClientRect();
+      if (r.bottom > -500 && r.top < h + 500 && (r.width || r.height)) {
+        img.onload = onLazyLoad;
+        img.src = img.getAttribute("data-src");
+        img.removeAttribute("data-src");
+      }
+    }
+  }
+  function onLazyLoad() { removeClass(this, "lazy"); }
+
+  // ---------------------------------------------------------------- photo viewer
+  // Photo pages are full server-rendered pages. With JS, they are fetched with XHR
+  // and shown as an overlay above the grid, as irista's detail page did.
+  var V = { el: null, pushed: false, listUrl: null, scrollY: 0, busy: false };
+  var canPush = !!(window.history && window.history.pushState);
+
+  function viewerFrom(html) {
+    var tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    return $("#viewer", tmp);
+  }
+  function applyInfoPref(v) {
+    if (store("reirista.info") === "off") { addClass(v, "info-off"); }
+  }
+  function showViewer(v, url, mode) {
+    applyInfoPref(v);
+    addClass(v, "overlay");
+    if (V.el && V.el.parentNode) { V.el.parentNode.replaceChild(v, V.el); } else { document.body.appendChild(v); }
+    V.el = v;
+    addClass(docEl, "lock");
+    if (canPush && mode === "push") { window.history.pushState({ viewer: url }, "", url); V.pushed = true; }
+    else if (canPush && mode === "replace") { window.history.replaceState({ viewer: url }, "", url); }
+    var t = v.getAttribute("data-title");
+    if (t) { document.title = t; }
+    preloadNeighbours(v);
+  }
+  function openViewer(url, mode) {
+    if (V.busy) { return; }
+    V.busy = true;
+    if (!V.el) { V.scrollY = window.pageYOffset; V.listUrl = window.location.href; V.listTitle = document.title; }
+    get(url, function (html) {
+      V.busy = false;
+      var v = viewerFrom(html);
+      if (!v) { window.location.href = url; return; }
+      showViewer(v, url, mode);
+    }, function () { V.busy = false; window.location.href = url; });
+  }
+  function closeViewer(fromPop) {
+    if (!V.el) { return; }
+    if (!V.listUrl) { window.location.href = $(".back", V.el).href; return; } // standalone photo page
+    if (V.pushed && !fromPop) { V.pushed = false; window.history.back(); return; } // popstate finishes it
+    V.el.parentNode.removeChild(V.el);
+    V.el = null; V.pushed = false;
+    removeClass(docEl, "lock");
+    if (V.listTitle) { document.title = V.listTitle; }
+    if (!fromPop && canPush) { window.history.replaceState(null, "", V.listUrl); }
+    window.scrollTo(0, V.scrollY);
+    lazyCheck();
+  }
+  function preloadNeighbours(v) {
+    var links = $$(".viewer-nav", v);
+    for (var i = 0; i < links.length; i++) {
+      var src = links[i].getAttribute("data-preload");
+      if (src) { (new Image()).src = src; }
+    }
+  }
+  function navViewer(dir) {
+    if (!V.el) { return; }
+    var a = $(".viewer-nav." + dir, V.el);
+    if (a) { openViewer(a.href, "replace"); }
+  }
+  function toggleInfo() {
+    if (!V.el) { return; }
+    var off = !hasClass(V.el, "info-off");
+    toggleClass(V.el, "info-off", off);
+    store("reirista.info", off ? "off" : "on");
+  }
+
+  // ---------------------------------------------------------------- slideshow
+  // irista: a title slide on #0A0A0A, then crossfading photos, with a control pill top right.
+  var S = null;
+  function icon(id, cls) {
+    return '<svg class="icon ' + (cls || "") + '" aria-hidden="true"><use xlink:href="#i-' + id + '"></use></svg>';
+  }
+  function startShow(data) {
+    if (S || !data || !data.photos || !data.photos.length) { return; }
+    var el = document.createElement("div");
+    el.className = "show";
+    el.innerHTML =
+      '<div class="show-slide on show-t"><div class="show-title"><h2></h2><p></p></div></div>' +
+      '<div class="show-slide show-a"><img alt=""></div><div class="show-slide show-b"><img alt=""></div>' +
+      '<div class="show-ctl"><div class="grp main">' +
+      '<button type="button" data-k="prev" title="Previous">' + icon("prev") + '</button>' +
+      '<button type="button" data-k="play" title="Pause">' + icon("pause") + '</button>' +
+      '<button type="button" data-k="next" title="Next">' + icon("next") + '</button></div>' +
+      '<div class="grp side">' +
+      (fsSupported() ? '<button type="button" data-k="fs" title="Full screen">' + icon("fullscreen") + '</button>' : "") +
+      '<button type="button" data-k="close" title="Close">' + icon("close") + '</button></div></div>';
+    $("h2", el).appendChild(document.createTextNode(data.title || ""));
+    $("p", el).appendChild(document.createTextNode(data.date || ""));
+    document.body.appendChild(el);
+    addClass(docEl, "lock");
+    S = { el: el, data: data, i: -1, playing: true, timer: null, idle: null, layer: "a" };
+    S.timer = setTimeout(function () { showGo(0); }, 3000);
+    el.addEventListener("click", onShowClick, false);
+    el.addEventListener("mousemove", showWake, false);
+    el.addEventListener("touchstart", showWake, false);
+    showWake();
+  }
+  function showGo(i) {
+    if (!S) { return; }
+    var n = S.data.photos.length;
+    S.i = (i + n) % n;
+    clearTimeout(S.timer);
+    var next = S.layer === "a" ? "b" : "a", nextEl = $(".show-" + next, S.el), img = $("img", nextEl);
+    var cur = S.i;
+    img.onload = function () {
+      if (!S || cur !== S.i) { return; }
+      removeClass($(".show-t", S.el), "on");
+      removeClass($(".show-" + S.layer, S.el), "on");
+      addClass(nextEl, "on");
+      S.layer = next;
+      if (S.playing) { S.timer = setTimeout(function () { showGo(S.i + 1); }, 5000); }
+      (new Image()).src = S.data.photos[(S.i + 1) % n].src;
+    };
+    img.src = S.data.photos[S.i].src;
+  }
+  function setPlaying(on) {
+    S.playing = on;
+    var b = $('[data-k="play"]', S.el);
+    b.innerHTML = icon(on ? "pause" : "play");
+    b.title = on ? "Pause" : "Play";
+    clearTimeout(S.timer);
+    if (on) { S.timer = setTimeout(function () { showGo(S.i + 1); }, 5000); }
+  }
+  function onShowClick(e) {
+    var b = e.target;
+    while (b && b !== S.el && !b.getAttribute("data-k")) { b = b.parentNode; }
+    var k = b && b.getAttribute && b.getAttribute("data-k");
+    if (k === "next") { showGo(S.i + 1); }
+    else if (k === "prev") { showGo(S.i < 0 ? 0 : S.i - 1); }
+    else if (k === "play") { setPlaying(!S.playing); }
+    else if (k === "fs") { toggleFs(S.el); }
+    else if (k === "close") { stopShow(); }
+  }
+  function showWake() {
+    if (!S) { return; }
+    var c = $(".show-ctl", S.el);
+    removeClass(c, "idle");
+    clearTimeout(S.idle);
+    S.idle = setTimeout(function () { if (S) { addClass(c, "idle"); } }, 2500);
+  }
+  function stopShow() {
+    if (!S) { return; }
+    clearTimeout(S.timer); clearTimeout(S.idle);
+    if (fsElement()) { exitFs(); }
+    S.el.parentNode.removeChild(S.el);
+    S = null;
+    if (!V.el) { removeClass(docEl, "lock"); }
+  }
+  function fsSupported() {
+    var d = docEl;
+    return !!(d.requestFullscreen || d.webkitRequestFullscreen || d.msRequestFullscreen);
+  }
+  function fsElement() {
+    return document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
+  }
+  function exitFs() {
+    var f = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+    if (f) { f.call(document); }
+  }
+  function toggleFs(el) {
+    if (fsElement()) { exitFs(); return; }
+    var f = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+    if (f) { f.call(el); }
+  }
+
+  // ---------------------------------------------------------------- library (owner)
+  function updateSelection() {
+    var n = $$(".jtile.sel").length;
+    toggleClass(document.body, "selecting", n > 0);
+    var c = $(".selbar .n");
+    if (c) { c.innerHTML = n + (n === 1 ? " item selected" : " items selected"); }
+  }
+  function initUpload() {
+    var drop = $(".drop"), input = $("#files"), queue = $(".queue");
+    if (!drop || !input) { return; }
+    function list(files) {
+      for (var i = 0; i < files.length; i++) {
+        var li = document.createElement("li"), bar = '<div class="bar"><i style="width:0"></i></div>';
+        li.innerHTML = '<span></span>' + bar;
+        li.firstChild.appendChild(document.createTextNode(files[i].name + " (" + Math.round(files[i].size / 1024) + " KB)"));
+        queue.appendChild(li);
+        fakeProgress($("i", li)); // draft only: the upload API arrives with the backend
+      }
+    }
+    function fakeProgress(bar) {
+      var p = 0, t = setInterval(function () {
+        p += 8 + Math.random() * 14;
+        if (p >= 100) { p = 100; clearInterval(t); }
+        bar.style.width = p + "%";
+      }, 180);
+    }
+    input.addEventListener("change", function () { list(input.files || []); }, false);
+    if ("ondrop" in drop) {
+      drop.addEventListener("dragover", function (e) { e.preventDefault(); addClass(drop, "over"); }, false);
+      drop.addEventListener("dragleave", function () { removeClass(drop, "over"); }, false);
+      drop.addEventListener("drop", function (e) {
+        e.preventDefault(); removeClass(drop, "over");
+        if (e.dataTransfer && e.dataTransfer.files) { list(e.dataTransfer.files); }
+      }, false);
+    }
+  }
+
+  // ---------------------------------------------------------------- events
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return; }
+    var t = e.target;
+
+    var pick = closest(t, "pick");
+    if (pick) { e.preventDefault(); var pt = closest(pick, "jtile"); toggleClass(pt, "sel", !hasClass(pt, "sel")); updateSelection(); return; }
+    if (closest(t, "sel-clear")) { e.preventDefault(); $$(".jtile.sel").forEach(function (x) { removeClass(x, "sel"); }); updateSelection(); return; }
+
+    var tile = closest(t, "jtile");
+    if (tile && hasClass(document.body, "selecting") && $(".pick", tile)) {
+      e.preventDefault(); toggleClass(tile, "sel", !hasClass(tile, "sel")); updateSelection(); return;
+    }
+    if (tile && tile.getAttribute("data-viewer") !== null && tile.href) { e.preventDefault(); openViewer(tile.href, "push"); return; }
+
+    if (V.el && V.el.contains(t)) {
+      var nav = closest(t, "viewer-nav");
+      if (nav) { e.preventDefault(); openViewer(nav.href, "replace"); return; }
+      if (closest(t, "back")) { e.preventDefault(); closeViewer(false); return; }
+      if (closest(t, "info-toggle")) { e.preventDefault(); toggleInfo(); return; }
+    }
+    if (closest(t, "slideshow")) { e.preventDefault(); startShow(readJSON("album-data")); return; }
+  }, false);
+
+  document.addEventListener("keydown", function (e) {
+    var k = e.keyCode;
+    if (S) {
+      if (k === 27) { stopShow(); } else if (k === 39) { showGo(S.i + 1); } else if (k === 37) { showGo(Math.max(S.i - 1, 0)); }
+      else if (k === 32) { e.preventDefault(); setPlaying(!S.playing); }
+      return;
+    }
+    if (V.el) {
+      if (k === 37) { navViewer("prev"); } else if (k === 39) { navViewer("next"); }
+      else if (k === 27) { closeViewer(false); } else if (k === 73) { toggleInfo(); }
+    }
+  }, false);
+
+  window.addEventListener("popstate", function (e) {
+    var st = e.state;
+    if (st && st.viewer) { openViewer(st.viewer, "none"); }
+    else if (V.el && V.listUrl) { closeViewer(true); }
+  }, false);
+
+  window.addEventListener("resize", debounce(function () { layoutAll(false); }, 150), false);
+  window.addEventListener("scroll", throttle(lazyCheck, 100), false);
+  window.addEventListener("orientationchange", function () { setTimeout(function () { layoutAll(false); }, 300); }, false);
+
+  function boot() {
+    layoutAll(false);
+    var v = $("#viewer");
+    if (v) { // standalone photo page
+      V.el = v; applyInfoPref(v); addClass(docEl, "lock");
+      if (canPush) { window.history.replaceState({ viewer: window.location.href }, "", window.location.href); }
+      preloadNeighbours(v);
+    }
+    initUpload();
+  }
+  if (document.readyState !== "loading") { boot(); } else { document.addEventListener("DOMContentLoaded", boot, false); }
+  window.addEventListener("load", function () { lazyCheck(); }, false);
+})(window, document);

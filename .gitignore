@@ -1,0 +1,30 @@
+# Runtime data: never commit photo libraries or databases
+/data/
+/deploy/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Local configuration and secrets
+.env
+deploy/.env
+
+# Build output
+/dist/
+/bin/
+/node_modules/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# Archived Canon/irista material: reference only, never committed
+/reference/archive/
+
+# Python bytecode
+__pycache__/
+*.pyc
