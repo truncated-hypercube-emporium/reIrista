@@ -16,6 +16,7 @@ import (
 
 type Config struct {
 	BaseURL      string // public URL, used for share links and Open Graph tags
+	Bind         string // address to listen on; empty = every interface
 	Port         int
 	DataDir      string
 	AdminUser    string
@@ -105,6 +106,9 @@ func Load() (*Config, error) {
 	}
 	if c.MaxUploadMB, err = strconv.Atoi(env("REIRISTA_MAX_UPLOAD_MB", "100")); err != nil || c.MaxUploadMB < 1 {
 		return nil, fmt.Errorf("REIRISTA_MAX_UPLOAD_MB must be a positive number")
+	}
+	if c.Bind = env("REIRISTA_BIND", ""); c.Bind != "" && net.ParseIP(c.Bind) == nil {
+		return nil, fmt.Errorf("REIRISTA_BIND must be an IP address (or empty for every interface), got %q", c.Bind)
 	}
 	u, err := url.Parse(c.BaseURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

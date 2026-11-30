@@ -4,7 +4,7 @@ A self-hostable image host and gallery whose frontend recreates the layout and w
 
 Licensed under AGPL-3.0.
 
-Status: backend MVP (roadmap step 3). See [docs/CONCEPT.md](docs/CONCEPT.md).
+Status: backend, Canon RAW and hosting (roadmap steps 1–4). See [docs/CONCEPT.md](docs/CONCEPT.md).
 
 ## Frontend draft
 
@@ -32,7 +32,8 @@ cp deploy/.env.example .env      # then set REIRISTA_ADMIN_PASSWORD (10+ charact
 
 Open the portfolio at the configured URL and sign in at `/admin/`. Photos, thumbnails and
 the SQLite database all live in `REIRISTA_DATA_DIR`; back that folder up, and copy it with
-`.env` to move to another machine.
+`.env` to move to another machine. For real hosting (Docker, systemd, HTTPS, backups) see
+[deploy/README.md](deploy/README.md).
 
 What works now: JPEG upload (drag and drop, progress, duplicate detection), EXIF reading
 and orientation, the timeline, albums (create, rename, cover, remove, delete), album
@@ -40,7 +41,7 @@ downloads (single originals and zip, can be switched off per album), title and c
 editing, and the public portfolio, album, viewer and slideshow pages. A dark theme follows
 the system setting, and visitors can pick Auto, Light or Dark from the footer. Canon RAW files (CR2,
 CRW, CR3) are developed in the browser before upload; see [docs/RAW.md](docs/RAW.md). Search
-and filters come in roadmap step 5; Docker and systemd packaging in step 4.
+and filters come in roadmap step 5.
 
 Tests:
 

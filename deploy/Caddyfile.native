@@ -1,0 +1,13 @@
+# Reirista behind Caddy: automatic HTTPS, HTTP redirects to HTTPS.
+# For Caddy installed on the same machine (no Docker): replace photos.example.com with your
+# domain and save as /etc/caddy/Caddyfile.
+(reirista) {
+	encode gzip
+	header -Server
+	reverse_proxy 127.0.0.1:8080
+}
+
+photos.example.com {
+	import reirista
+	header Strict-Transport-Security "max-age=31536000"
+}

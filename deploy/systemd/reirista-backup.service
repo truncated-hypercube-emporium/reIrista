@@ -1,0 +1,37 @@
+[Unit]
+Description=Back up Reirista (photos and database)
+
+[Service]
+Type=oneshot
+User=reirista
+Group=reirista
+Environment=REIRISTA_DATA_DIR=/var/lib/reirista
+Environment=REIRISTA_BACKUP_KEEP=14
+Environment=REIRISTA_BACKUP_DIR=/var/backups/reirista
+EnvironmentFile=/etc/reirista/reirista.env
+ExecStart=/usr/local/bin/reirista backup -keep ${REIRISTA_BACKUP_KEEP} ${REIRISTA_BACKUP_DIR}
+WorkingDirectory=/var/lib/reirista
+StateDirectory=reirista
+StateDirectoryMode=0750
+UMask=0027
+Nice=10
+IOSchedulingClass=idle
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+# To keep backups elsewhere, set REIRISTA_BACKUP_DIR in reirista.env and add that folder
+# here with "systemctl edit reirista-backup.service".
+ReadWritePaths=-/var/backups/reirista
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service

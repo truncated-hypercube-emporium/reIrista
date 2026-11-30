@@ -92,3 +92,67 @@ func TestRestoreRejectsUnsafePaths(t *testing.T) {
 		}
 	}
 }
+
+// A damaged archive must be noticed before anything is replaced.
+func TestRestoreDamagedChangesNothing(t *testing.T) {
+	data, out := t.TempDir(), t.TempDir()
+	db, err := store.Open(filepath.Join(data, DBName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.CreateAlbum("Kept")
+	db.Close()
+	os.MkdirAll(filepath.Join(data, "originals"), 0o755)
+	noise := make([]byte, 64<<10)
+	for i := range noise {
+		noise[i] = byte(i*i>>3 ^ i*7)
+	}
+	os.WriteFile(filepath.Join(data, "originals", "a.jpg"), noise, 0o644)
+	name, err := Create(data, out, 0, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	good, _ := os.ReadFile(name)
+	flipped := append([]byte(nil), good...)
+	flipped[len(flipped)-6] ^= 0xFF // inside the gzip checksum
+	dbBefore, _ := os.ReadFile(filepath.Join(data, DBName))
+	for what, b := range map[string][]byte{"truncated": good[:len(good)/2], "bad checksum": flipped, "cut at end": good[:len(good)-4]} {
+		bad := filepath.Join(out, "bad.tar.gz")
+		os.WriteFile(bad, b, 0o644)
+		n, err := Restore(bad, data, true)
+		if err == nil || n != 0 {
+			t.Errorf("%s: want an error and 0 files, got %d, %v", what, n, err)
+		}
+		if now, _ := os.ReadFile(filepath.Join(data, DBName)); string(now) != string(dbBefore) {
+			t.Errorf("%s: the database was touched", what)
+		}
+	}
+	if n, err := Restore(name, data, true); err != nil || n != 2 {
+		t.Fatalf("good backup: %d, %v", n, err)
+	}
+}
+
+func TestNewestAndStaleLeftovers(t *testing.T) {
+	dir := t.TempDir()
+	if !Newest(dir).IsZero() {
+		t.Fatal("empty folder should have no newest backup")
+	}
+	for _, s := range []string{"20261128-120000", "20261130-081500", "20261129-235959"} {
+		os.WriteFile(filepath.Join(dir, prefix+s+".tar.gz"), nil, 0o644)
+	}
+	if got := Newest(dir); !got.Equal(time.Date(2026, 11, 30, 8, 15, 0, 0, time.UTC)) {
+		t.Fatalf("newest = %v", got)
+	}
+	now := time.Now()
+	old, fresh := filepath.Join(dir, prefix+"1.tar.gz.partial"), filepath.Join(dir, prefix+"2.tar.gz.partial")
+	os.WriteFile(old, nil, 0o644)
+	os.WriteFile(fresh, nil, 0o644)
+	os.Chtimes(old, now.Add(-25*time.Hour), now.Add(-25*time.Hour))
+	removeStale(dir, now)
+	if _, err := os.Stat(old); err == nil {
+		t.Error("old leftover kept")
+	}
+	if _, err := os.Stat(fresh); err != nil {
+		t.Error("a backup in progress was deleted")
+	}
+}

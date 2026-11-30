@@ -1,6 +1,6 @@
 # Reirista — Project Concept
 
-> Status: steps 1–3 done (UI spec, static frontend draft, backend MVP). Next: step 4, local hosting.
+> Status: steps 1–4 done (UI spec, static draft, backend, local hosting). Next: step 5, power features.
 
 ## 1. What it is
 
@@ -94,7 +94,7 @@ Reirista/
 ├── .gitignore           excludes data/, .env, *.db
 ├── docs/CONCEPT.md      this file
 ├── reference/           irista screenshots and captures (LFS)
-├── deploy/              hosting provisions: .env.example, README (compose/systemd to come)
+├── deploy/              Docker Compose, Caddy, systemd units, hosting guide
 ├── cmd/reirista/        (planned) server entry point
 ├── internal/            (planned) handlers, storage, imaging, layout
 ├── web/templates/       (planned) HTML templates

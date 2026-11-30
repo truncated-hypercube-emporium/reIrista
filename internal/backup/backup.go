@@ -25,6 +25,7 @@ import (
 const (
 	DBName = "reirista.db"
 	prefix = "reirista-backup-"
+	stamp  = "20060102-150405"
 )
 
 // Create writes <dir>/reirista-backup-<timestamp>.tar.gz and returns its path.
@@ -33,6 +34,7 @@ func Create(dataDir, dir string, keep int, now time.Time) (string, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", err
 	}
+	removeStale(dir, now)
 	snap, err := os.CreateTemp(dir, ".snapshot-*.db")
 	if err != nil {
 		return "", err
@@ -45,7 +47,7 @@ func Create(dataDir, dir string, keep int, now time.Time) (string, error) {
 		return "", fmt.Errorf("database snapshot: %w", err)
 	}
 
-	name := filepath.Join(dir, prefix+now.UTC().Format("20060102-150405")+".tar.gz")
+	name := filepath.Join(dir, prefix+now.UTC().Format(stamp)+".tar.gz")
 	tmp := name + ".partial"
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o640)
 	if err != nil {
@@ -76,7 +78,11 @@ func Create(dataDir, dir string, keep int, now time.Time) (string, error) {
 				return nil
 			}
 			rel, _ := filepath.Rel(dataDir, p)
-			return addFile(tw, p, filepath.ToSlash(rel))
+			err = addFile(tw, p, filepath.ToSlash(rel))
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil // photo deleted while the backup was running
+			}
+			return err
 		})
 		if err != nil {
 			return "", err
@@ -135,6 +141,31 @@ func addFile(tw *tar.Writer, path, name string) error {
 	return err
 }
 
+// removeStale deletes leftovers of backups cut short (power loss, kill) over a day ago.
+func removeStale(dir string, now time.Time) {
+	for _, pat := range []string{prefix + "*.tar.gz.partial", ".snapshot-*.db*"} {
+		matches, _ := filepath.Glob(filepath.Join(dir, pat))
+		for _, m := range matches {
+			if st, err := os.Stat(m); err == nil && now.Sub(st.ModTime()) > 24*time.Hour {
+				os.Remove(m)
+			}
+		}
+	}
+}
+
+// Newest returns when the newest backup in dir was made (zero if there is none).
+func Newest(dir string) time.Time {
+	var newest time.Time
+	matches, _ := filepath.Glob(filepath.Join(dir, prefix+"*.tar.gz"))
+	for _, m := range matches {
+		s := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(m), prefix), ".tar.gz")
+		if t, err := time.Parse(stamp, s); err == nil && t.After(newest) {
+			newest = t
+		}
+	}
+	return newest
+}
+
 func prune(dir string, keep int) {
 	matches, _ := filepath.Glob(filepath.Join(dir, prefix+"*.tar.gz"))
 	sort.Strings(matches) // timestamps sort lexically
@@ -146,64 +177,92 @@ func prune(dir string, keep int) {
 
 // Restore unpacks an archive into dataDir. It refuses to overwrite an existing
 // database unless force is set. Only regular files under reirista.db, originals/ and
-// derived/ are accepted; anything else in the archive is an error.
+// derived/ are accepted; anything else in the archive is an error. The whole archive is
+// read and checked before anything is written, so a damaged backup changes nothing.
 func Restore(archive, dataDir string, force bool) (int, error) {
 	if _, err := os.Stat(filepath.Join(dataDir, DBName)); err == nil && !force {
 		return 0, fmt.Errorf("%s already has a database; stop the server and pass -force to replace it", dataDir)
 	}
-	f, err := os.Open(archive)
+	hasDB := false
+	err := walk(archive, func(name string, r io.Reader) error {
+		hasDB = hasDB || name == DBName
+		_, err := io.Copy(io.Discard, r)
+		return err
+	})
 	if err != nil {
 		return 0, err
+	}
+	if !hasDB {
+		return 0, errors.New("not a Reirista backup: no database in it")
+	}
+	n := 0
+	err = walk(archive, func(name string, r io.Reader) error {
+		if err := writeFile(filepath.Join(dataDir, name), r); err != nil {
+			return err
+		}
+		n++
+		return nil
+	})
+	return n, err
+}
+
+// walk calls fn for every file in an archive, with its checked, relative path.
+func walk(archive string, fn func(name string, r io.Reader) error) error {
+	f, err := os.Open(archive)
+	if err != nil {
+		return err
 	}
 	defer f.Close()
 	gz, err := gzip.NewReader(f)
 	if err != nil {
-		return 0, fmt.Errorf("not a Reirista backup: %w", err)
+		return fmt.Errorf("not a Reirista backup: %w", err)
 	}
 	tr := tar.NewReader(gz)
-	n := 0
+	sep := string(filepath.Separator)
 	for {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			break
+			// Read to the end of the gzip stream, so its checksum is verified too.
+			_, err = io.Copy(io.Discard, gz)
+			return err
 		}
 		if err != nil {
-			return n, err
+			return fmt.Errorf("damaged backup: %w", err)
 		}
 		if h.Typeflag != tar.TypeReg {
-			return n, fmt.Errorf("unexpected entry %q in backup", h.Name)
+			return fmt.Errorf("unexpected entry %q in backup", h.Name)
 		}
-		name := filepath.FromSlash(h.Name)
-		clean := filepath.Clean(name)
-		if filepath.IsAbs(clean) || strings.HasPrefix(clean, "..") ||
-			!(clean == DBName || strings.HasPrefix(clean, "originals"+string(filepath.Separator)) ||
-				strings.HasPrefix(clean, "derived"+string(filepath.Separator))) {
-			return n, fmt.Errorf("refusing unsafe path %q in backup", h.Name)
+		clean := filepath.Clean(filepath.FromSlash(h.Name))
+		if !filepath.IsLocal(clean) || !(clean == DBName ||
+			strings.HasPrefix(clean, "originals"+sep) || strings.HasPrefix(clean, "derived"+sep)) {
+			return fmt.Errorf("refusing unsafe path %q in backup", h.Name)
 		}
-		dst := filepath.Join(dataDir, clean)
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return n, err
+		if err := fn(clean, tr); err != nil {
+			return err
 		}
-		tmp := dst + ".restore"
-		out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
-		if err != nil {
-			return n, err
-		}
-		if _, err := io.Copy(out, tr); err != nil {
-			out.Close()
-			return n, err
-		}
-		if err := out.Close(); err != nil {
-			return n, err
-		}
-		if clean == DBName { // drop any stale WAL from the database being replaced
-			os.Remove(dst + "-wal")
-			os.Remove(dst + "-shm")
-		}
-		if err := os.Rename(tmp, dst); err != nil {
-			return n, err
-		}
-		n++
 	}
-	return n, nil
+}
+
+func writeFile(dst string, r io.Reader) error {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	tmp := dst + ".restore"
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(out, r)
+	if cerr := out.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if filepath.Base(dst) == DBName { // drop any stale WAL from the database being replaced
+		os.Remove(dst + "-wal")
+		os.Remove(dst + "-shm")
+	}
+	return os.Rename(tmp, dst)
 }

@@ -1,0 +1,28 @@
+# Reirista behind Caddy, friendly to 2014-era devices (iOS 7/8, Android 4.4, WP 8.1).
+# For Caddy installed on the same machine (no Docker): replace photos.example.com with your
+# domain and save as /etc/caddy/Caddyfile.
+#
+# Those devices cannot verify today's free certificates (Let's Encrypt's ISRG root
+# reached them too late), and iOS 7 lacks the AES-GCM ciphers Caddy uses by default.
+# So this config:
+#   - serves the public portfolio over plain HTTP as well, with no forced redirect;
+#   - adds AES-CBC cipher suites to HTTPS for devices that can verify the certificate;
+#   - leaves sign-in HTTPS-only: Reirista redirects /admin to the https URL itself.
+# No HSTS here: it would stop old devices from using the HTTP site.
+(reirista) {
+	encode gzip
+	header -Server
+	reverse_proxy 127.0.0.1:8080
+}
+
+photos.example.com {
+	import reirista
+	tls {
+		protocols tls1.2 tls1.3
+		ciphers TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384 TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256 TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256 TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA
+	}
+}
+
+http://photos.example.com {
+	import reirista
+}

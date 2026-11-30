@@ -2,8 +2,10 @@
 //
 //	reirista                           serve (the default)
 //	reirista healthcheck               exit 0 if the local server answers /healthz (for Docker)
-//	reirista backup [-keep N] DIR      write DIR/reirista-backup-<time>.tar.gz while running
-//	reirista restore [-force] ARCHIVE  unpack a backup into the data directory (server stopped)
+//	reirista backup [-keep N] [-every 24h] DIR
+//	                                   write DIR/reirista-backup-<time>.tar.gz while running
+//	reirista restore [-force] ARCHIVE  unpack a backup into the data directory (server stopped);
+//	                                   "-" reads the archive from standard input
 //	reirista version
 //
 // Configuration comes from the environment (see deploy/.env.example). A .env file
@@ -15,11 +17,14 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -88,7 +93,7 @@ func serve(args []string) {
 		log.Fatalf("web: %v", err)
 	}
 	hs := &http.Server{
-		Addr:              fmt.Sprintf(":%d", cfg.Port),
+		Addr:              net.JoinHostPort(cfg.Bind, strconv.Itoa(cfg.Port)),
 		Handler:           srv,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
@@ -99,8 +104,8 @@ func serve(args []string) {
 		if len(cfg.TrustedProxies) > 0 {
 			proxies = fmt.Sprint(cfg.TrustedProxies)
 		}
-		log.Printf("reirista %s listening on :%d (public URL %s, data %s, trusted proxies %s)",
-			version, cfg.Port, cfg.BaseURL, cfg.DataDir, proxies)
+		log.Printf("reirista %s listening on %s (public URL %s, data %s, trusted proxies %s)",
+			version, hs.Addr, cfg.BaseURL, cfg.DataDir, proxies)
 		if err := hs.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)
 		}
@@ -120,8 +125,12 @@ func healthcheck() int {
 	if port == "" {
 		port = "8080"
 	}
+	host := os.Getenv("REIRISTA_BIND")
+	if ip := net.ParseIP(host); ip == nil || ip.IsUnspecified() {
+		host = "127.0.0.1"
+	}
 	c := &http.Client{Timeout: 3 * time.Second}
-	res, err := c.Get("http://127.0.0.1:" + port + "/healthz")
+	res, err := c.Get("http://" + net.JoinHostPort(host, port) + "/healthz")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "unhealthy:", err)
 		return 1
@@ -149,18 +158,50 @@ func dataDir() string {
 func doBackup(args []string) {
 	fs := flag.NewFlagSet("backup", flag.ExitOnError)
 	keep := fs.Int("keep", 0, "delete older backups in DIR, keeping this many (0 keeps all)")
-	fs.Usage = func() { fmt.Fprintln(os.Stderr, "usage: reirista backup [-keep N] DIR"); fs.PrintDefaults() }
+	every := fs.Duration("every", 0, "keep running and make a backup this often, e.g. 24h (0 makes one and exits)")
+	fs.Usage = func() {
+		fmt.Fprintln(os.Stderr, "usage: reirista backup [-keep N] [-every 24h] DIR")
+		fs.PrintDefaults()
+	}
 	fs.Parse(args)
 	if fs.NArg() != 1 {
 		fs.Usage()
 		os.Exit(2)
 	}
-	name, err := backup.Create(dataDir(), fs.Arg(0), *keep, time.Now())
-	if err != nil {
-		log.Fatalf("backup failed: %v", err)
+	if *every == 0 {
+		if err := backupOnce(fs.Arg(0), *keep); err != nil {
+			log.Fatalf("backup failed: %v", err)
+		}
+		return
 	}
-	st, _ := os.Stat(name)
+	if *every < time.Minute {
+		log.Fatal("-every must be at least 1m")
+	}
+	// Scheduled mode (Docker). Restarting must not add extra backups, or -keep would
+	// soon push out the older days, so the next one is due after the newest on disk.
+	for {
+		if wait := time.Until(backup.Newest(fs.Arg(0)).Add(*every)); wait > 0 {
+			time.Sleep(min(wait, time.Minute)) // short sleeps: correct after suspend
+			continue
+		}
+		if err := backupOnce(fs.Arg(0), *keep); err != nil {
+			log.Printf("backup failed, trying again later: %v", err)
+			time.Sleep(min(*every, 15*time.Minute))
+		}
+	}
+}
+
+func backupOnce(dir string, keep int) error {
+	name, err := backup.Create(dataDir(), dir, keep, time.Now())
+	if err != nil {
+		return err
+	}
+	st, err := os.Stat(name)
+	if err != nil {
+		return err
+	}
 	fmt.Printf("backup written: %s (%.1f MB)\n", name, float64(st.Size())/(1<<20))
+	return nil
 }
 
 func doRestore(args []string) {
@@ -176,9 +217,36 @@ func doRestore(args []string) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		log.Fatal(err)
 	}
-	n, err := backup.Restore(fs.Arg(0), dir, *force)
+	archive, cleanup := fs.Arg(0), func() {}
+	if archive == "-" {
+		var err error
+		if archive, cleanup, err = spoolStdin(dir); err != nil {
+			log.Fatalf("restore failed: %v", err)
+		}
+	}
+	n, err := backup.Restore(archive, dir, *force)
+	cleanup()
 	if err != nil {
 		log.Fatalf("restore failed after %d files: %v", n, err)
 	}
 	fmt.Printf("restored %d files into %s\n", n, dir)
+}
+
+// spoolStdin saves standard input to a temporary file in dir: the archive is read twice
+// (checked, then unpacked). It lets a container restore a file it has no right to open.
+func spoolStdin(dir string) (string, func(), error) {
+	f, err := os.CreateTemp(dir, ".restore-*.tar.gz")
+	if err != nil {
+		return "", nil, err
+	}
+	cleanup := func() { os.Remove(f.Name()) }
+	_, err = io.Copy(f, os.Stdin)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	return f.Name(), cleanup, nil
 }
