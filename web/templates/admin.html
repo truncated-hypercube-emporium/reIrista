@@ -2,14 +2,17 @@
   {{template "logo" true}}
   <div class="ptitle">{{.PageTitle}}</div>
   <div class="tabs">{{template "tabs" .Tab}}</div>
-  <div class="right"><a class="add" href="/admin/upload" title="Upload">{{icon "add" ""}}<span class="sr">Upload</span></a><a href="/admin/settings" title="Settings">{{icon "dots" ""}}<span class="sr">Settings</span></a></div>
+  <div class="right"><a class="findlink" href="/admin/?find=1" title="Search">{{icon "search" ""}}<span class="sr">Search</span></a><a class="add" href="/admin/upload" title="Upload">{{icon "add" ""}}<span class="sr">Upload</span></a><a href="/admin/settings" title="Settings">{{icon "dots" ""}}<span class="sr">Settings</span></a></div>
 </div>
 <div class="tabbar">{{template "tabs" .Tab}}</div>{{end}}
 
 {{define "tabs"}}<a class="tab{{if eq . "timeline"}} on{{end}}" href="/admin/" title="Timeline">{{icon "timeline" ""}}<span class="lbl">Timeline</span></a><a class="tab{{if eq . "albums"}} on{{end}}" href="/admin/albums" title="Albums">{{icon "albums" ""}}<span class="lbl">Albums</span></a>{{end}}
 
 {{define "selbar"}}<div class="selbar"><span class="n">Select photos, then:</span><div class="acts">
-  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="back" value="{{.Back}}">
+  <button type="button" class="sel-all js-only" title="Select all on this page">{{icon "selectall" ""}}<span class="sr">Select all on this page</span></button>
+  <button type="submit" name="action" value="edit" formaction="/admin/photos" title="Edit">{{icon "edit" ""}}<span class="lbl">Edit</span></button>
+  <button type="submit" name="action" value="download" formaction="/admin/photos" title="Download">{{icon "download" ""}}<span class="lbl">Download</span></button>
   {{if .Albums}}<select name="album" title="Album">{{range .Albums}}<option value="{{.Slug}}">{{.Title}}</option>{{end}}</select>
   <button type="submit" name="action" value="add" title="Add to album">{{icon "albums" ""}}<span class="lbl">Add to album</span></button>{{end}}
   {{if .InAlbum}}<button type="submit" name="action" value="cover" title="Set as album cover">{{icon "timeline" ""}}<span class="lbl">Set as cover</span></button>
@@ -19,13 +22,17 @@
 
 {{define "library.content"}}
 {{template "apphdr" .}}
-<form class="main" role="main" method="post" action="/admin/photos">
+<div class="main" role="main">
+{{if .Find}}{{template "findform" .Find}}<div class="datehdr">{{.CountText}}</div>{{end}}
+<form class="lib" method="post" action="/admin/photos">
 {{if .Groups}}{{range .Groups}}<div class="datehdr">{{.Label}}</div>
 {{template "grid" .Grid}}
 {{end}}{{template "pager" .Next}}
 {{template "selbar" .}}
+{{else if .Find}}<div class="empty">{{icon "search" ""}}<p>We can&rsquo;t find any photos matching your search.</p></div>
 {{else}}<div class="empty">{{icon "upload" ""}}<p>Your library is empty.</p><p><a class="btn" href="/admin/upload">Upload photos</a></p></div>{{end}}
 </form>
+</div>
 <a class="fab" href="/admin/upload" title="Upload">{{icon "add" ""}}<span class="sr">Upload</span></a>
 {{end}}
 
@@ -58,6 +65,7 @@
     <div class="datehdr">{{.CountText}}</div>
     {{if .Grid}}{{template "grid" .Grid}}{{template "selbar" .}}{{else}}<div class="empty"><p>No photos yet. Select photos in the <a href="/admin/">Timeline</a> and choose Add to album.</p></div>{{end}}
   </form>
+  {{if .Embeds}}<div class="narrow share"><div class="panel"><h2>Share this album</h2>{{template "embeds" .Embeds}}</div></div>{{end}}
 </div>
 {{end}}
 
@@ -95,6 +103,9 @@
     <h2>Portfolio</h2>
     <label class="lbl-block">Your name<input class="field" name="owner" value="{{.Owner}}" maxlength="120" required></label>
     <label class="lbl-block">Short bio<input class="field" name="bio" value="{{.Bio}}" maxlength="200"></label>
+    <input type="hidden" name="visitors" value="1">
+    <p class="vis"><label class="check"><input type="checkbox" name="public_tags" value="1"{{if .PublicTags}} checked{{end}}> Let visitors see and search by tags</label>
+    <label class="check"><input type="checkbox" name="public_embed" value="1"{{if .PublicEmbed}} checked{{end}}> Show visitors links and embed codes</label></p>
     <button class="btn btn-sm" type="submit">Save</button>
   </form>
   <div class="panel">

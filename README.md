@@ -4,7 +4,7 @@ A self-hostable image host and gallery whose frontend recreates the layout and w
 
 Licensed under AGPL-3.0.
 
-Status: backend, Canon RAW and hosting (roadmap steps 1–4). See [docs/CONCEPT.md](docs/CONCEPT.md).
+Status: backend, Canon RAW and hosting (roadmap steps 1–5 done). See [docs/CONCEPT.md](docs/CONCEPT.md).
 
 ## Frontend draft
 
@@ -40,8 +40,9 @@ and orientation, the timeline, albums (create, rename, cover, remove, delete), a
 downloads (single originals and zip, can be switched off per album), title and caption
 editing, and the public portfolio, album, viewer and slideshow pages. A dark theme follows
 the system setting, and visitors can pick Auto, Light or Dark from the footer. Canon RAW files (CR2,
-CRW, CR3) are developed in the browser before upload; see [docs/RAW.md](docs/RAW.md). Search
-and filters come in roadmap step 5.
+CRW, CR3) are developed in the browser before upload; see [docs/RAW.md](docs/RAW.md). Photos
+can be searched and filtered (words, tag, camera, lens, rating, date), shared as links or
+HTML/BBCode/Markdown, and edited in bulk.
 
 Tests:
 

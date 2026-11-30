@@ -127,6 +127,10 @@ func (s *Server) album(w http.ResponseWriter, r *http.Request) {
 	if a.CoverID != "" {
 		p.OGImage = s.abs("/media/l/" + a.CoverID + ".jpg")
 	}
+	var embeds []embed
+	if s.flag("public_embed", true) {
+		embeds = s.albumEmbeds(a)
+	}
 	s.render(w, "album", http.StatusOK, struct {
 		Page
 		Album            *store.Album
@@ -135,8 +139,9 @@ func (s *Server) album(w http.ResponseWriter, r *http.Request) {
 		Grid             *Grid
 		Next             string
 		Show             showData
+		Embeds           []embed
 	}{p, a, len(photos), dateRange(photos), countText(len(photos), "photo", "photos"),
-		buildGrid(tiles, layout.Gallery, 0), next, show})
+		buildGrid(tiles, layout.Gallery, 0), next, show, embeds})
 }
 
 type photoView struct {
@@ -149,9 +154,13 @@ type photoView struct {
 	Edit                 string
 	Taken, Size          string
 	Exif                 [][]exifCell
+	Tags                 []string
+	TagBase              string // page that lists photos by tag
+	Embeds               []embed
+	EmbedNote            string
 }
 
-func newPhotoView(p Page, ph *store.Photo, list []*store.Photo, base, back string) photoView {
+func newPhotoView(p Page, ph *store.Photo, list []*store.Photo, base, suffix, back string) photoView {
 	v := photoView{Page: p, Photo: ph, Large: "/media/l/" + ph.ID + ".jpg", Alt: ph.Title, Back: back,
 		Taken: fmtTaken(ph.TakenAt), Size: fmtBytes(ph.Bytes), Exif: exifRows(ph)}
 	for i, q := range list {
@@ -159,10 +168,10 @@ func newPhotoView(p Page, ph *store.Photo, list []*store.Photo, base, back strin
 			continue
 		}
 		if i > 0 {
-			v.Prev, v.PrevLarge = base+list[i-1].ID, "/media/l/"+list[i-1].ID+".jpg"
+			v.Prev, v.PrevLarge = base+list[i-1].ID+suffix, "/media/l/"+list[i-1].ID+".jpg"
 		}
 		if i < len(list)-1 {
-			v.Next, v.NextLarge = base+list[i+1].ID, "/media/l/"+list[i+1].ID+".jpg"
+			v.Next, v.NextLarge = base+list[i+1].ID+suffix, "/media/l/"+list[i+1].ID+".jpg"
 		}
 		if ph.Title == "" {
 			v.Title = fmt.Sprintf("Photo %d of %d – %s", i+1, len(list), p.Title)
@@ -205,13 +214,14 @@ func (s *Server) photo(w http.ResponseWriter, r *http.Request) {
 	p := s.page(r, title)
 	p.Title = a.Title
 	p.Desc, p.OGImage = "By "+p.Owner, s.abs("/media/l/"+ph.ID+".jpg")
-	v := newPhotoView(p, ph, photos, "/a/"+a.Slug+"/", "/a/"+a.Slug+"/")
+	v := newPhotoView(p, ph, photos, "/a/"+a.Slug+"/", "", "/a/"+a.Slug+"/")
 	if ph.Title != "" {
 		v.Title = title
 	}
 	if a.Download {
 		v.Download = "/a/" + a.Slug + "/" + ph.ID + "/original"
 	}
+	s.publicExtras(&v, a)
 	s.render(w, "photo", http.StatusOK, v)
 }
 
@@ -303,8 +313,12 @@ func (s *Server) albumZip(w http.ResponseWriter, r *http.Request) {
 		s.notFound(w, r)
 		return
 	}
+	s.writeZip(w, a.Slug+".zip", photos)
+}
+
+func (s *Server) writeZip(w http.ResponseWriter, name string, photos []*store.Photo) {
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", contentDisposition(a.Slug+".zip"))
+	w.Header().Set("Content-Disposition", contentDisposition(name))
 	zw := zip.NewWriter(w)
 	used := map[string]int{}
 	for _, ph := range photos {

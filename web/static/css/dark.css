@@ -104,3 +104,20 @@ body.app { background: #121212; }
 .raw-opts { color: #CFCFCF; }
 .raw-opts select { background: #262626; color: #E6E6E6; border: 1px solid #444; }
 .raw-help, .queue .note { color: #A3A3A3; }
+
+/* search, links, bulk edit */
+.hdr-search { color: #BDBDBD; }
+.hdr-search:hover { color: #FF5C5C; }
+.find-q .icon { color: #A3A3A3; }
+.find-q input, .filters select, .filters input { background: #1F1F1F; border-color: #444; color: #E6E6E6; }
+.find-q input:focus { border-color: #FF5C5C; }
+.filters label, .chips-t, .partial, .hint, .bt-more, .share summary, .share .sub { color: #A3A3A3; }
+.chip { border-color: #444; color: #CFCFCF; }
+.chip:hover { color: #FF5C5C; border-color: #FF5C5C; }
+.chip-reset { color: #FF5C5C; }
+.copy { color: #CFCFCF; }
+.copy:hover { color: #FF5C5C; }
+.copy.copied { color: #7CC47F; }
+.bf { border-top-color: #2C2C2C; }
+.bt { background-color: #2A2A2A; }
+.info .chip, .info .copy, .info .copy:hover { color: #fff; }

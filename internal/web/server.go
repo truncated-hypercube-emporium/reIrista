@@ -70,6 +70,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /a/{slug}/{id}", s.photo)
 	m.HandleFunc("GET /a/{slug}/{id}/original", s.albumOriginal)
 	m.HandleFunc("GET /media/{size}/{file}", s.media)
+	m.HandleFunc("GET /search", s.search)
+	m.HandleFunc("GET /search/{id}", s.searchPhoto)
 	m.HandleFunc("GET /license", s.licensePage)
 	m.HandleFunc("GET /theme/{mode}", s.setTheme)
 
@@ -82,6 +84,7 @@ func (s *Server) routes() {
 	admin("POST /admin/p/{id}", s.adminPhotoSave)
 	admin("GET /admin/p/{id}/original", s.adminOriginal)
 	admin("POST /admin/photos", s.photosAction)
+	admin("POST /admin/photos/edit", s.bulkSave)
 	admin("GET /admin/albums", s.adminAlbums)
 	admin("POST /admin/albums", s.createAlbum)
 	admin("GET /admin/albums/{slug}", s.editAlbum)
@@ -196,11 +199,13 @@ var notices = map[string]string{
 	"added":      "Added {n} photo(s) to the album.",
 	"removed":    "Removed {n} photo(s) from the album.",
 	"deleted":    "Deleted {n} photo(s).",
+	"edited":     "Changed {n} photo(s).",
 	"saved":      "Saved.",
 	"cover":      "Album cover updated.",
 	"album-new":  "Album created. Select photos in the Timeline and choose Add to album.",
 	"album-gone": "Album deleted. Its photos are still in your library.",
 	"err-none":   "Select at least one photo first.",
+	"err-many":   "We can't handle a selection that large. Please select no more than 1000 photos.",
 	"err-cover":  "Select exactly one photo to use as the cover.",
 	"err-album":  "That album no longer exists.",
 	"err-title":  "Please give the album a title.",

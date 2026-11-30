@@ -450,3 +450,93 @@ body.app { height: auto; min-height: 100%; }
 .raw-opts select { margin-left: 6px; font: inherit; }
 .raw-help { margin: 12px auto 0; max-width: 560px; font-size: 12px; color: #6B6B6B; }
 .queue .note { color: #6B6B6B; font-size: 12px; }
+
+
+/* ---------- search and filters ([approx]: irista's "Filter Timeline") ---------- */
+.hdr-search { float: right; height: 32px; margin-left: 7px; color: #595959; }
+.hdr-search:hover { color: #EE0000; }
+.find { padding: 20px 16px 0; }
+.titleblock + .find { padding-top: 0; }
+.find-row { position: relative; max-width: 720px; }
+.find-q { position: relative; display: inline-block; width: 100%; max-width: 440px; margin: 0 8px 8px 0; vertical-align: middle; }
+.find-q .icon { position: absolute; top: 7px; left: 8px; color: #6B6B6B; }
+.find-q input { display: block; width: 100%; height: 38px; padding: 8px 12px 8px 40px; border: 1px solid #CCC; border-radius: 4px;
+  background: #fff; color: #333; font: inherit; font-size: 14px; -webkit-box-sizing: border-box; box-sizing: border-box; -webkit-appearance: none; }
+.find-q input:focus { border-color: #EE0000; outline: 0; }
+.find .btn { margin-bottom: 8px; vertical-align: middle; }
+html.js .find .find-toggle { display: inline-block !important; }
+html.js .filters.closed { display: none; }
+.filters { margin: 8px 0 0 -6px; }
+.filters label { display: inline-block; width: 200px; margin: 0 6px 12px; font-size: 12px; font-weight: 400; color: #6B6B6B; vertical-align: top; }
+.filters select, .filters input { display: block; width: 100%; height: 36px; margin-top: 4px; padding: 0 8px; border: 1px solid #CCC; border-radius: 4px;
+  background: #fff; color: #333; font: inherit; font-size: 13px; -webkit-box-sizing: border-box; box-sizing: border-box; }
+.chips { margin: 4px 0 0; font-size: 12px; }
+.chips-t { margin-right: 10px; color: #6B6B6B; font-weight: 400; }
+.chip { display: inline-block; margin: 0 6px 6px 0; padding: 4px 10px; border: 1px solid #CCC; border-radius: 14px; font-size: 12px;
+  font-weight: 400; color: #595959; max-width: 100%; word-wrap: break-word; }
+.chip:hover { color: #EE0000; border-color: #EE0000; }
+.chip .x { margin-left: 6px; }
+.chip-reset { color: #CC0000; font-weight: 400; }
+@media only screen and (max-width: 579px) {
+  .find { padding-left: 12px; padding-right: 12px; }
+  .find-q { max-width: none; margin-right: 0; }
+  .filters { margin-left: 0; }
+  .filters label { width: 100%; margin: 0 0 12px; }
+}
+
+/* rating and tags */
+.stars { display: block; height: 24px; margin-top: 16px; color: #fff; }
+.stars .icon { float: left; margin-right: 2px; }
+.stars .off { opacity: .35; }
+.info .tags { margin-top: 16px; }
+.info .chip { border-color: rgba(255,255,255,.4); color: #fff; }
+.info .chip:hover { border-color: #fff; }
+.info .edit select option { color: #333; }
+
+/* links and embed codes */
+.code { display: block; margin-bottom: 4px; font-size: 12px; }
+.code-row { position: relative; display: block; }
+.code .field { padding-right: 44px; font-size: 12px; margin-bottom: 10px; }
+.copy { position: absolute; top: 0; right: 0; padding: 6px 8px; color: #595959; }
+.copy:hover { color: #EE0000; }
+.copy.copied { color: #3c763d; }
+.share { margin: 32px auto 0; }
+.share summary { font-size: 12px; font-weight: 400; color: #6B6B6B; text-align: center; cursor: pointer; }
+.share .codes { margin-top: 16px; }
+.share .sub { color: #6B6B6B; font-weight: 400; }
+.info-sub { margin-bottom: 16px; font-size: 14px; font-weight: 500; }
+.info .code .field { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.25); color: #fff; }
+.info .copy { color: #fff; opacity: .7; }
+.info .copy:hover, .info .copy.copied { color: #fff; opacity: 1; }
+
+/* bulk edit */
+.bulk { max-width: 720px; padding: 0 16px; }
+.bulk-thumbs { overflow: hidden; }
+.bt { float: left; width: 64px; height: 64px; margin: 0 6px 6px 0; background: #CCC center no-repeat; background-size: cover; }
+.bt-more { float: left; line-height: 64px; font-size: 13px; color: #6B6B6B; }
+.bf { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid #E5E5E5; }
+.bf .field { margin-bottom: 4px; }
+.bf .check { margin: 4px 16px 4px 0; }
+.untag { margin: 4px 0 0; }
+.partial, .hint { font-size: 12px; color: #6B6B6B; }
+.bd { margin-top: 4px; }
+.bd .field { display: inline-block; width: 150px; margin: 0 6px 4px 0; }
+.bd .field.num { width: 64px; }
+.bt-text .field { margin-top: 6px; }
+.bulk form > .btn { margin-top: 24px; }
+.vis .check { display: block; margin: 6px 0; }
+.selbar .sel-all { display: none; }
+html.js .selbar .sel-all { display: block !important; }
+@media only screen and (max-width: 579px) {
+  .selbar .acts button { margin-left: 10px; }
+  .selbar .acts button .icon { width: 26px; height: 26px; margin-top: 3px; }
+  .selbar select { max-width: 84px; margin-left: 10px; }
+  .selbar .n { font-size: 12px; }
+}
+@media only screen and (max-width: 413px) {
+  .selbar { padding: 0 6px; }
+  .selbar .acts button { margin-left: 5px; }
+  .selbar .acts button .icon { width: 24px; height: 24px; margin-top: 4px; }
+  .selbar select { max-width: 62px; margin-left: 6px; }
+}
+select.field { height: 40px; padding: 0 8px; -webkit-appearance: menulist; appearance: auto; }

@@ -60,9 +60,9 @@ with sync_playwright() as p:
     pg.goto(B + album)
     photo = pg.eval_on_selector(".jtile", "e => e.getAttribute('href')")
     slug = album.split("/")[2]
-    public_pages = [("home", "/"), ("album", album), ("photo", photo), ("license", "/license")]
+    public_pages = [("home", "/"), ("album", album), ("photo", photo), ("license", "/license"), ("search", "/search"), ("search-open", "/search?q=canon&rating=1&from=2001-01-01"), ("search-results", "/search?q=canon")]
     owner_pages = [("library", "/admin/"), ("albums", "/admin/albums"), ("album-edit", "/admin/albums/" + slug),
-                   ("upload", "/admin/upload"), ("settings", "/admin/settings")]
+                   ("upload", "/admin/upload"), ("settings", "/admin/settings"), ("find", "/admin/?find=1"), ("find-open", "/admin/?q=canon&from=2001-01-01")]
     state = ctx.storage_state()
     ctx.close()
 

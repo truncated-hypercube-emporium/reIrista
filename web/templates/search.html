@@ -1,0 +1,71 @@
+{{define "findform"}}<form class="find" id="find" method="get" action="{{.Action}}" role="search">
+  <div class="find-row">
+    <label class="find-q">{{icon "search" "icon-24"}}<span class="sr">Search</span><input type="search" name="q" value="{{.F.Text}}" placeholder="{{.Placeholder}}" maxlength="200" autocapitalize="off"{{if .Focus}} autofocus{{end}}></label>
+    <button class="btn btn-sm" type="submit">Search</button>
+    <button class="btn btn-sm btn-ghost find-toggle js-only" type="button" aria-controls="filters" aria-expanded="{{if .Open}}true{{else}}false{{end}}">Filter</button>
+  </div>
+  <div class="filters{{if not .Open}} closed{{end}}" id="filters">
+    {{$f := .F}}
+    {{if .Tags}}<label>Tags<select name="tag"><option value="">Any tag</option>{{range .Tags}}<option value="{{.Value}}"{{if fold .Value $f.Tag}} selected{{end}}>{{.Value}} ({{.Count}})</option>{{end}}</select></label>{{end}}
+    {{if .Cameras}}<label>Camera<select name="camera"><option value="">Any camera</option>{{range .Cameras}}<option value="{{.Value}}"{{if eq .Value $f.Camera}} selected{{end}}>{{.Value}} ({{.Count}})</option>{{end}}</select></label>{{end}}
+    {{if .Lenses}}<label>Lens<select name="lens"><option value="">Any lens</option>{{range .Lenses}}<option value="{{.Value}}"{{if eq .Value $f.Lens}} selected{{end}}>{{.Value}} ({{.Count}})</option>{{end}}</select></label>{{end}}
+    <label>Rating<select name="rating"><option value="">Any rating</option>{{range .Ratings}}<option value="{{.}}"{{if eq . $f.MinRating}} selected{{end}}>{{starText .}}</option>{{end}}</select></label>
+    <label>From<input type="date" name="from" value="{{.From}}" placeholder="YYYY-MM-DD" maxlength="10"></label>
+    <label>To<input type="date" name="to" value="{{.To}}" placeholder="YYYY-MM-DD" maxlength="10"></label>
+  </div>
+  {{if .Chips}}<p class="chips"><span class="chips-t">Your filters</span>{{range .Chips}}<a class="chip" href="{{.Href}}" title="Remove this filter">{{.Label}}<span class="x" aria-hidden="true">&times;</span></a>{{end}}<a class="chip-reset" href="{{.Action}}?find=1">Reset filters</a></p>{{end}}
+</form>{{end}}
+
+{{define "search.content"}}
+<div class="frame"><div class="frame-top">
+<div class="hdr"><div class="hdr-in"><div class="hdr-logo">{{template "logo" false}}</div></div></div>
+<div class="main" role="main">
+  <div class="titleblock"><h1>Search</h1><p class="meta"><span>{{.CountText}}</span></p></div>
+  {{template "findform" .Find}}
+  {{if .Grid}}{{template "grid" .Grid}}{{template "pager" .Next}}{{else}}<div class="empty">{{icon "search" ""}}<p>We can&rsquo;t find any photos matching your search.</p></div>{{end}}
+</div>
+</div>
+<div class="frame-foot">{{template "footer" .}}</div></div>
+{{end}}
+
+{{define "embeds"}}<div class="codes">{{range .}}<label class="code"><span class="sub">{{.Label}}</span><span class="code-row"><input class="field" readonly value="{{.Code}}" autocomplete="off" spellcheck="false"><button type="button" class="copy js-only" title="Copy">{{icon "link" "icon-24"}}<span class="sr">Copy</span></button></span></label>{{end}}</div>{{end}}
+
+{{define "stars"}}<span class="stars" title="{{.}} of 5"><span class="sr">{{.}} of 5</span>{{range stars .}}{{if .}}{{icon "star" "icon-24"}}{{else}}{{icon "star" "icon-24 off"}}{{end}}{{end}}</span>{{end}}
+
+{{define "ratingopts"}}<option value="0"{{if eq . 0}} selected{{end}}>Unrated</option><option value="1"{{if eq . 1}} selected{{end}}>★</option><option value="2"{{if eq . 2}} selected{{end}}>★★</option><option value="3"{{if eq . 3}} selected{{end}}>★★★</option><option value="4"{{if eq . 4}} selected{{end}}>★★★★</option><option value="5"{{if eq . 5}} selected{{end}}>★★★★★</option>{{end}}
+
+{{define "bulk.content"}}
+{{template "apphdr" .}}
+<div class="main bulk" role="main"><form class="panel" method="post" action="/admin/photos/edit">
+  <input type="hidden" name="csrf" value="{{.CSRF}}"><input type="hidden" name="back" value="{{.BackTo}}">
+  {{range .IDs}}<input type="hidden" name="id" value="{{.}}">{{end}}
+  <h2>Edit {{.CountText}}</h2>
+  {{if .Error}}<p class="form-err" role="alert">{{.Error}}</p>{{end}}
+  <p class="bulk-thumbs">{{range .Thumbs}}<span class="bt" style="background-image:url(/media/t/{{.ID}}.jpg)"></span>{{end}}{{if .More}}<span class="bt-more">+{{.More}}</span>{{end}}</p>
+  <p class="meta">Only what you fill in changes. The photo files themselves are not changed.</p>
+
+  <div class="bf"><label class="lbl-block" for="b-rating">Rating</label><select class="field" id="b-rating" name="rating"><option value="">No change</option>
+    <option value="0"{{if eq (.Val "rating") "0"}} selected{{end}}>Unrated</option>{{$r := .Val "rating"}}<option value="1"{{if eq $r "1"}} selected{{end}}>★</option><option value="2"{{if eq $r "2"}} selected{{end}}>★★</option><option value="3"{{if eq $r "3"}} selected{{end}}>★★★</option><option value="4"{{if eq $r "4"}} selected{{end}}>★★★★</option><option value="5"{{if eq $r "5"}} selected{{end}}>★★★★★</option></select></div>
+
+  <div class="bf"><label class="lbl-block">Add tags<input class="field" name="addtags" value="{{.Val "addtags"}}" maxlength="2000" placeholder="mountains, snow"></label>
+  {{if .Tags}}<span class="lbl-block">Remove tags</span><p class="untag">{{range .Tags}}<label class="check"><input type="checkbox" name="untag" value="{{.Value}}"{{if $.Has "untag" .Value}} checked{{end}}> {{.Value}}{{if lt .Count $.Total}} <span class="partial">(on {{.Count}})</span>{{end}}</label>{{end}}</p>{{end}}</div>
+
+  {{if .Albums}}<div class="bf"><label class="lbl-block">Add to album<select class="field" name="album"><option value="">None</option>{{range .Albums}}<option value="{{.Slug}}"{{if eq .Slug ($.Val "album")}} selected{{end}}>{{.Title}}</option>{{end}}</select></label></div>{{end}}
+
+  <div class="bf"><span class="lbl-block">Date taken</span>
+    <label class="check"><input type="radio" name="datemode" value="keep"{{if and (ne (.Val "datemode") "set") (ne (.Val "datemode") "shift")}} checked{{end}}> No change</label>
+    <div class="bd"><label class="check"><input type="radio" name="datemode" value="set"{{if eq (.Val "datemode") "set"}} checked{{end}}> Set to</label>
+      <input class="field" type="date" name="day" value="{{.Val "day"}}" placeholder="YYYY-MM-DD" aria-label="New date"> <input class="field" type="time" name="clock" value="{{.Val "clock"}}" placeholder="HH:MM" aria-label="New time"> <span class="hint">empty time keeps each photo&rsquo;s own</span></div>
+    <div class="bd"><label class="check"><input type="radio" name="datemode" value="shift"{{if eq (.Val "datemode") "shift"}} checked{{end}}> Move by</label>
+      <label class="hint"><input class="field num" name="days" value="{{.Val "days"}}" placeholder="0"> days</label> <label class="hint"><input class="field num" name="hours" value="{{.Val "hours"}}" placeholder="0"> hours</label> <label class="hint"><input class="field num" name="minutes" value="{{.Val "minutes"}}" placeholder="0"> minutes</label> <span class="hint">use &minus;1 for earlier</span></div></div>
+
+  {{template "bulktext" (dict "Form" . "Name" "title" "Label" "Title" "Max" 200)}}
+  {{template "bulktext" (dict "Form" . "Name" "caption" "Label" "Caption" "Max" 2000)}}
+  {{template "bulktext" (dict "Form" . "Name" "author" "Label" "Author" "Max" 200)}}
+  {{template "bulktext" (dict "Form" . "Name" "copyright" "Label" "Copyright" "Max" 200)}}
+
+  <button class="btn btn-sm" type="submit">Save</button> <a class="btn btn-sm btn-ghost" href="{{.BackTo}}">Cancel</a>
+</form></div>
+{{end}}
+
+{{define "bulktext"}}{{$on := .Form.Has (print "set_" .Name) "1"}}<div class="bf bt-text"><label class="check"><input type="checkbox" name="set_{{.Name}}" value="1"{{if $on}} checked{{end}}> Change {{.Label}}</label><input class="field" name="{{.Name}}" value="{{.Form.Val .Name}}" maxlength="{{.Max}}" aria-label="New {{.Label}}"></div>{{end}}

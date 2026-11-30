@@ -287,6 +287,24 @@ and the `#0A0A0A` slideshow) to the rest of the site.
   3.5:1 on the `#F0F0F0` footer. Reirista uses `#6B6B6B`, the lightest grey that passes
   AA on all three light backgrounds (5.3:1 on white, 5.1:1 on `#FAFAFA`, 4.7:1 on `#F0F0F0`).
 
+## 6c. Search, links and bulk edit (step 5)
+
+irista's search lived in the unarchived library, so the layout is **[approx]**; the labels
+("Search by tag, camera or lens", "Your filters", "Reset filters", "Edit tags") are irista's.
+
+- **Search:** `/search` for visitors (published photos only), and the magnifier in the library
+  header for the owner (everything). Words are matched in any script, all must match; they look in
+  title, caption, camera, lens, album title and tags (the owner's search also covers file name and
+  author). Filters: tag, camera, lens, minimum rating, from/to date. Plain GET forms: they work
+  without JavaScript, and stepping through a result stays inside the results.
+- **Tags are private** unless the owner turns on "Let visitors see and search by tags". Ratings
+  show on public photo pages, as in irista's info panel.
+- **Links:** page link, image link, HTML, BBCode and Markdown on published photos and albums.
+  "Show visitors links and embed codes" (Settings) is on by default.
+- **Bulk edit:** rating, tags, album, date (set or move), title, caption, author, copyright, on up to
+  1000 photos (irista's limit). Nothing is pre-chosen, only filled-in fields change, and the JPEG
+  files are never rewritten. The selection bar also gains Select all and Download.
+
 ## 7. Decisions
 
 **Settled (2026-11-28):**

@@ -90,9 +90,9 @@ with sync_playwright() as p:
     photo = pg.eval_on_selector(".jtile", "e => e.getAttribute('href')")
     state = ctx.storage_state()
     ctx.close()
-    public = [("home", "/"), ("album", album), ("photo", photo), ("license", "/license"), ("error", "/a/missing/")]
+    public = [("home", "/"), ("album", album), ("photo", photo), ("license", "/license"), ("search", "/search"), ("search-open", "/search?q=canon&rating=1&from=2001-01-01"), ("search-results", "/search?q=canon"), ("error", "/a/missing/")]
     owner = [("library", "/admin/"), ("albums", "/admin/albums"), ("album-edit", "/admin/albums/ring-road-iceland"),
-             ("upload", "/admin/upload"), ("settings", "/admin/settings"), ("owner-photo", "/admin/")]
+             ("upload", "/admin/upload"), ("settings", "/admin/settings"), ("find", "/admin/?find=1"), ("find-open", "/admin/?q=canon&from=2001-01-01"), ("owner-photo", "/admin/")]
 
     # 1. theme selection matrix
     wrong = []

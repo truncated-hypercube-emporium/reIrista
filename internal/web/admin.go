@@ -30,10 +30,18 @@ type dateGroup struct {
 
 func (s *Server) library(w http.ResponseWriter, r *http.Request) {
 	pg := pageNum(r)
-	photos, total, err := s.db.Library(libraryPage, (pg-1)*libraryPage)
+	f, v := parseFilter(r, false, true)
+	photos, total, err := s.db.Search(f, libraryPage, (pg-1)*libraryPage)
 	if err != nil {
 		s.fail(w, r, err)
 		return
+	}
+	var find *filterView
+	if len(v) > 0 || r.URL.Query().Get("find") == "1" {
+		if find, err = s.filterView("/admin/", f, v); err != nil {
+			s.fail(w, r, err)
+			return
+		}
 	}
 	albums, _ := s.db.Albums()
 	var groups []dateGroup
@@ -53,20 +61,22 @@ func (s *Server) library(w http.ResponseWriter, r *http.Request) {
 			flush()
 			curDay = day
 		}
-		cur = append(cur, photoTile("pick", ph, "/admin/p/"+ph.ID))
+		cur = append(cur, photoTile("pick", ph, withQuery("/admin/p/"+ph.ID, v)))
 	}
 	flush()
 	next := ""
 	if pg*libraryPage < total {
-		next = fmt.Sprintf("/admin/?page=%d", pg+1)
+		next = withPage("/admin/", v, pg+1)
 	}
 	s.render(w, "library", http.StatusOK, struct {
 		Page
-		Groups  []dateGroup
-		Albums  []*store.Album
-		InAlbum bool
-		Next    string
-	}{s.adminPage(r, "Photos", "timeline"), groups, albums, false, next})
+		Groups    []dateGroup
+		Albums    []*store.Album
+		InAlbum   bool
+		Next      string
+		Find      *filterView
+		CountText string
+	}{s.adminPage(r, "Photos", "timeline"), groups, albums, false, next, find, countText(total, "photo", "photos")})
 }
 
 func (s *Server) adminPhoto(w http.ResponseWriter, r *http.Request) {
@@ -80,16 +90,26 @@ func (s *Server) adminPhoto(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	all, _, err := s.db.Library(1_000_000, 0)
+	f, q := parseFilter(r, false, true)
+	all, _, err := s.db.Search(f, 1_000_000, 0)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
 	p := s.adminPage(r, "Photo", "timeline")
 	p.BodyClass = ""
-	v := newPhotoView(p, ph, all, "/admin/p/", "/admin/")
+	v := newPhotoView(p, ph, all, "/admin/p/", withQuery("", q), withQuery("/admin/", q))
 	v.Download = "/admin/p/" + ph.ID + "/original"
-	v.Edit = "/admin/p/" + ph.ID
+	v.Edit = withQuery("/admin/p/"+ph.ID, q)
+	if v.Tags, err = s.db.PhotoTags(ph.ID); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if a, err := s.db.PublicAlbumOf(ph.ID, false); err == nil {
+		v.Embeds = s.photoEmbeds(ph, a)
+	} else {
+		v.EmbedNote = "Add this photo to an album to share it."
+	}
 	s.render(w, "photo", http.StatusOK, v)
 }
 
@@ -101,11 +121,21 @@ func (s *Server) adminPhotoSave(w http.ResponseWriter, r *http.Request) {
 	}
 	title := limit(strings.TrimSpace(r.PostFormValue("title")), 200)
 	caption := limit(strings.TrimSpace(r.PostFormValue("caption")), 2000)
-	if err := s.db.UpdatePhotoText(id, title, caption); err != nil {
+	e := store.Edit{Title: &title, Caption: &caption}
+	if n, err := strconv.Atoi(r.PostFormValue("rating")); err == nil && n >= 0 && n <= 5 {
+		e.Rating = &n
+	}
+	if _, ok := r.PostForm["tags"]; ok {
+		tags := store.ParseTags(r.PostFormValue("tags"))
+		e.SetTags = &tags
+	}
+	if _, err := s.db.EditPhotos([]string{id}, e); err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/admin/p/"+id+"?msg=saved", http.StatusSeeOther)
+	_, q := parseFilter(r, false, true)
+	q.Set("msg", "saved")
+	http.Redirect(w, r, withQuery("/admin/p/"+id, q), http.StatusSeeOther)
 }
 
 func (s *Server) adminOriginal(w http.ResponseWriter, r *http.Request) {
@@ -120,7 +150,7 @@ func (s *Server) adminOriginal(w http.ResponseWriter, r *http.Request) {
 
 func limit(s string, n int) string {
 	if len(s) > n {
-		return s[:n]
+		return strings.ToValidUTF8(s[:n], "") // don't cut a character in half
 	}
 	return s
 }
@@ -148,7 +178,11 @@ func (s *Server) confirmDelete(w http.ResponseWriter, r *http.Request, action, c
 func (s *Server) photosAction(w http.ResponseWriter, r *http.Request) {
 	ids := selectedIDs(r)
 	if len(ids) == 0 {
-		http.Redirect(w, r, "/admin/?msg=err-none", http.StatusSeeOther)
+		http.Redirect(w, r, backWith(r, "err-none", 0), http.StatusSeeOther)
+		return
+	}
+	if len(ids) > maxSelection {
+		http.Redirect(w, r, backWith(r, "err-many", 0), http.StatusSeeOther)
 		return
 	}
 	n := strconv.Itoa(len(ids))
@@ -164,14 +198,23 @@ func (s *Server) photosAction(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		http.Redirect(w, r, "/admin/albums/"+a.Slug+"?msg=added&n="+n, http.StatusSeeOther)
+	case "edit":
+		s.bulkForm(w, r, ids, http.StatusOK, "")
+	case "download":
+		photos, err := s.db.PhotosByID(ids)
+		if err != nil || len(photos) == 0 {
+			s.notFound(w, r)
+			return
+		}
+		s.writeZip(w, "photos.zip", photos)
 	case "delete":
 		if r.PostFormValue("confirm") != "1" {
 			var f []hidden
 			for _, id := range ids {
 				f = append(f, hidden{"id", id})
 			}
-			f = append(f, hidden{"action", "delete"})
-			s.confirmDelete(w, r, "/admin/photos", "/admin/", "Delete "+countText(len(ids), "photo", "photos")+"?",
+			f = append(f, hidden{"action", "delete"}, hidden{"back", safeNext(r.PostFormValue("back"))})
+			s.confirmDelete(w, r, "/admin/photos", safeNext(r.PostFormValue("back")), "Delete "+countText(len(ids), "photo", "photos")+"?",
 				"They will be removed from every album and deleted from the server. This cannot be undone.", f)
 			return
 		}
@@ -182,7 +225,7 @@ func (s *Server) photosAction(w http.ResponseWriter, r *http.Request) {
 		for _, id := range ids {
 			s.lib.Remove(id)
 		}
-		http.Redirect(w, r, "/admin/?msg=deleted&n="+n, http.StatusSeeOther)
+		http.Redirect(w, r, backWith(r, "deleted", len(ids)), http.StatusSeeOther)
 	default:
 		http.Error(w, "unknown action", http.StatusBadRequest)
 	}
@@ -233,7 +276,8 @@ func (s *Server) editAlbum(w http.ResponseWriter, r *http.Request) {
 		Grid      *Grid
 		Albums    []*store.Album
 		InAlbum   bool
-	}{s.adminPage(r, a.Title, "albums"), a, countText(len(photos), "photo", "photos"), buildGrid(tiles, layout.Gallery, 0), nil, true})
+		Embeds    []embed
+	}{s.adminPage(r, a.Title, "albums"), a, countText(len(photos), "photo", "photos"), buildGrid(tiles, layout.Gallery, 0), nil, true, s.albumEmbeds(a)})
 }
 
 func (s *Server) saveAlbum(w http.ResponseWriter, r *http.Request) {
@@ -428,7 +472,10 @@ func (s *Server) ingestPart(part io.Reader, maxFile int64) uploadResult {
 // ---------------------------------------------------------------- settings
 
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
-	s.render(w, "settings", http.StatusOK, s.adminPage(r, "Settings", ""))
+	s.render(w, "settings", http.StatusOK, struct {
+		Page
+		PublicTags, PublicEmbed bool
+	}{s.adminPage(r, "Settings", ""), s.publicTags(), s.flag("public_embed", true)})
 }
 
 func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request) {
@@ -441,5 +488,14 @@ func (s *Server) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.db.SetSetting("bio", limit(strings.TrimSpace(r.PostFormValue("bio")), 200))
+	if r.PostFormValue("visitors") == "1" { // the form has the visitor checkboxes
+		for _, k := range []string{"public_tags", "public_embed"} {
+			v := "0"
+			if r.PostFormValue(k) == "1" {
+				v = "1"
+			}
+			s.db.SetSetting(k, v)
+		}
+	}
 	http.Redirect(w, r, "/admin/settings?msg=saved", http.StatusSeeOther)
 }

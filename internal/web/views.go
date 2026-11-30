@@ -101,6 +101,8 @@ type Grid struct {
 // eagerTiles load immediately; later tiles load lazily, 500px ahead of the viewport.
 const eagerTiles = 12
 
+func htmlEscape(s string) string { return template.HTMLEscapeString(s) }
+
 func flexCSS(pct float64) template.CSS {
 	return template.CSS(fmt.Sprintf("width:%.3f%%;-webkit-box-flex:%.4f;-webkit-flex:%.4f 1 0px;-ms-flex:%.4f 1 0px;flex:%.4f 1 0px",
 		pct, pct, pct, pct, pct))
@@ -174,8 +176,8 @@ func exifRows(p *store.Photo) [][]exifCell {
 	}
 }
 
-var pageNames = []string{"home", "album", "photo", "license", "error",
-	"library", "albums", "album-edit", "upload", "settings", "confirm", "login"}
+var pageNames = []string{"home", "album", "photo", "search", "license", "error",
+	"library", "albums", "album-edit", "upload", "settings", "confirm", "bulk", "login"}
 
 func loadTemplates(assets fs.FS) (map[string]*template.Template, string, error) {
 	sprite, err := fs.ReadFile(assets, "web/static/icons/icons.svg")
@@ -189,6 +191,23 @@ func loadTemplates(assets fs.FS) (map[string]*template.Template, string, error) 
 		},
 		"sprite": func() template.HTML { return template.HTML(sprite) },
 		"upper":  strings.ToUpper,
+		"stars": func(n int) []bool {
+			out := make([]bool, 5)
+			for i := range out {
+				out[i] = i < n
+			}
+			return out
+		},
+		"starText": starText,
+		"dict": func(kv ...any) map[string]any {
+			m := map[string]any{}
+			for i := 0; i+1 < len(kv); i += 2 {
+				m[fmt.Sprint(kv[i])] = kv[i+1]
+			}
+			return m
+		},
+		"join": func(l []string) string { return strings.Join(l, ", ") },
+		"fold": strings.EqualFold,
 		"dash": func(s string) string {
 			if s == "" {
 				return "–"

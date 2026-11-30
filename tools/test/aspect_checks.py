@@ -93,9 +93,9 @@ with sync_playwright() as p:
         br.new_context = lambda **kw: _new_context(ignore_https_errors=True, **kw)
     state, album, photos = login(br)
     slug = album.split("/")[2]
-    public = [("home", "/"), ("album", album), ("license", "/license"), ("error", "/a/no-such-album/")]
+    public = [("home", "/"), ("album", album), ("license", "/license"), ("search", "/search"), ("search-open", "/search?q=canon&rating=1&from=2001-01-01"), ("search-results", "/search?q=canon"), ("error", "/a/no-such-album/")]
     owner = [("library", "/admin/"), ("albums", "/admin/albums"), ("album-edit", "/admin/albums/" + slug),
-             ("upload", "/admin/upload"), ("settings", "/admin/settings")]
+             ("upload", "/admin/upload"), ("settings", "/admin/settings"), ("find", "/admin/?find=1"), ("find-open", "/admin/?q=canon&from=2001-01-01")]
     checked = 0
     for js in (True, False):
         for vname, w, h, mobile in VIEWS:

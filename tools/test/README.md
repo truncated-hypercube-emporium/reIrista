@@ -38,6 +38,9 @@ leave room for photos.
 Dark), WCAG AA contrast of every visible text element in both themes at desktop and phone
 sizes with JS on and off, and the no-JS theme links.
 
+`search_checks.py` (same arguments) covers search and filters for the owner and visitors, links
+and Copy, bulk edit, and the selection bar and bulk page in 5 shapes × light/dark × JS on/off.
+
 ## Canon RAW
 
 ```sh

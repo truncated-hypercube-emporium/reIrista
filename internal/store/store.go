@@ -104,7 +104,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // SQLite: one writer; keeps WAL simple and avoids SQLITE_BUSY
-	if _, err := db.Exec(schema); err != nil {
+	if _, err := db.Exec(schema + tagSchema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("schema: %w", err)
 	}
@@ -206,21 +206,6 @@ func (s *Store) photos(q string, args ...any) ([]*Photo, error) {
 	return out, rows.Err()
 }
 
-// Library returns photos newest-first by capture date, for the owner timeline.
-func (s *Store) Library(limit, offset int) ([]*Photo, int, error) {
-	var total int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM photos`).Scan(&total); err != nil {
-		return nil, 0, err
-	}
-	ps, err := s.photos(`SELECT `+photoCols+` FROM photos ORDER BY taken_at DESC, id LIMIT ? OFFSET ?`, limit, offset)
-	return ps, total, err
-}
-
-func (s *Store) UpdatePhotoText(id, title, caption string) error {
-	_, err := s.db.Exec(`UPDATE photos SET title = ?, caption = ? WHERE id = ?`, title, caption, id)
-	return err
-}
-
 func (s *Store) DeletePhotos(ids []string) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -231,6 +216,9 @@ func (s *Store) DeletePhotos(ids []string) error {
 		if _, err := tx.Exec(`DELETE FROM photos WHERE id = ?`, id); err != nil {
 			return err
 		}
+	}
+	if err := dropUnusedTags(tx); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -323,6 +311,13 @@ func (s *Store) AddToAlbum(albumID int64, ids []string) error {
 		return err
 	}
 	defer tx.Rollback()
+	if err := addToAlbum(tx, albumID, ids); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func addToAlbum(tx *sql.Tx, albumID int64, ids []string) error {
 	var pos int
 	if err := tx.QueryRow(`SELECT COALESCE(MAX(position), 0) FROM album_photos WHERE album_id = ?`, albumID).Scan(&pos); err != nil {
 		return err
@@ -333,11 +328,9 @@ func (s *Store) AddToAlbum(albumID int64, ids []string) error {
 			return err
 		}
 	}
-	if _, err := tx.Exec(`UPDATE albums SET cover_id = (SELECT photo_id FROM album_photos WHERE album_id = ? ORDER BY position LIMIT 1)
-	  WHERE id = ? AND cover_id IS NULL`, albumID, albumID); err != nil {
-		return err
-	}
-	return tx.Commit()
+	_, err := tx.Exec(`UPDATE albums SET cover_id = (SELECT photo_id FROM album_photos WHERE album_id = ? ORDER BY position LIMIT 1)
+	  WHERE id = ? AND cover_id IS NULL`, albumID, albumID)
+	return err
 }
 
 func (s *Store) RemoveFromAlbum(albumID int64, ids []string) error {

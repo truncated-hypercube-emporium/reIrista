@@ -1,6 +1,6 @@
 # Reirista — Project Concept
 
-> Status: steps 1–4 done (UI spec, static draft, backend, local hosting). Next: step 5, power features.
+> Status: steps 1–5 done (UI spec, static draft, backend, local hosting, power features).
 
 ## 1. What it is
 
@@ -110,7 +110,7 @@ Reirista/
 3. **Backend MVP:** upload, thumbnail/EXIF pipeline, SQLite, admin login.
 4. **Local hosting:** Dockerfile, docker-compose, Caddyfile, systemd unit, backup script.
    Run it on your hardware.
-5. **Power features:** ~~RAW support~~ (done: in-browser Canon RAW development, see `docs/RAW.md`), filters, embeds, bulk edit.
+5. **Power features:** ~~RAW support~~ (done: in-browser Canon RAW development, see `docs/RAW.md`), search and filters, embeds, bulk edit (done, see `docs/UI-SPEC.md` 6c).
 
 ## 8. Still open
 

@@ -387,6 +387,24 @@
     if (c) { c.innerHTML = n + " selected"; }
   }
 
+  // Links and embed codes: focusing a field selects it; the button copies where the
+  // browser can (Chrome 43+, IE11, iOS 10+) and otherwise leaves the text selected.
+  function copyCode(btn) {
+    var input = $("input", btn.parentNode), done = false;
+    input.focus();
+    input.setSelectionRange(0, input.value.length);
+    try { done = document.execCommand("copy"); } catch (e) { done = false; }
+    toggleClass(btn, "copied", done);
+    btn.title = done ? "Copied" : "Selected: copy it from here";
+    setTimeout(function () { removeClass(btn, "copied"); btn.title = "Copy"; }, 2000);
+  }
+  // Search: leave empty fields out of the address.
+  function tidyFind(form) {
+    $$("input, select", form).forEach(function (el) {
+      if (el.name && !el.value) { el.disabled = true; }
+    });
+  }
+
   // Uploads: one XHR per file, so each shows its own progress (XHR2: iOS 7+, Android 4.4+).
   function initUpload() {
     var form = $("form.drop"), input = $("#files"), queue = $(".queue");
@@ -511,7 +529,7 @@
   var paging = false;
   function pageCheck() {
     var more = $(".pager .more");
-    if (!more || paging || $("form.main")) { return; } // library pages keep plain links
+    if (!more || paging || $("form.lib")) { return; } // library pages keep plain links
     if (more.getBoundingClientRect().top > viewportH() + 800) { return; }
     paging = true;
     get(more.href, function (html) {
@@ -541,6 +559,20 @@
       $$(".pick input").forEach(function (b) { b.checked = false; });
       updateSelection(); return;
     }
+    if (closest(t, "sel-all")) {
+      e.preventDefault();
+      $$(".pick input").forEach(function (b) { b.checked = true; });
+      updateSelection(); return;
+    }
+    var copyBtn = closest(t, "copy");
+    if (copyBtn) { e.preventDefault(); copyCode(copyBtn); return; }
+    var findBtn = closest(t, "find-toggle");
+    if (findBtn) {
+      var fl = $("#filters"), open = hasClass(fl, "closed");
+      toggleClass(fl, "closed", !open);
+      findBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      return;
+    }
     var confirmBtn = (t.getAttribute && t.getAttribute("data-confirm")) ? t : closest(t, "danger");
     if (confirmBtn && confirmBtn.getAttribute("data-confirm")) {
       if (!window.confirm(confirmBtn.getAttribute("data-confirm"))) { e.preventDefault(); return; }
@@ -566,8 +598,25 @@
     if (closest(t, "slideshow")) { e.preventDefault(); startShow(readJSON("album-data")); return; }
   }, false);
 
+  document.addEventListener("submit", function (e) {
+    if (hasClass(e.target, "find")) { tidyFind(e.target); }
+  }, false);
+  window.addEventListener("pageshow", function () { // Back may restore the disabled state
+    $$(".find input, .find select").forEach(function (el) { el.disabled = false; });
+  }, false);
+  document.addEventListener("focusin", function (e) {
+    if (closest(e.target, "code") && e.target.setSelectionRange) {
+      var el = e.target;
+      setTimeout(function () { el.setSelectionRange(0, el.value.length); }, 0);
+    }
+  }, false);
   document.addEventListener("keydown", function (e) {
     var k = e.keyCode;
+    // Typing in a form: arrows and "i" belong to the field; Esc just leaves it.
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.nodeName) && e.target.type !== "checkbox") {
+      if (k === 27) { e.target.blur(); }
+      return;
+    }
     if (S) {
       if (k === 27) { stopShow(); } else if (k === 39) { showGo(S.i + 1); } else if (k === 37) { showGo(Math.max(S.i - 1, 0)); }
       else if (k === 32) { e.preventDefault(); setPlaying(!S.playing); }
