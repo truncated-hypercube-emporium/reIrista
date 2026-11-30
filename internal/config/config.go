@@ -5,6 +5,8 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -21,6 +23,40 @@ type Config struct {
 	MaxUploadMB  int
 	SourceURL    string // AGPL §13: where visitors can get the source; empty = bundled license page
 	SecureCookie bool   // set when BaseURL is https
+	// TrustedProxies are the reverse proxies (e.g. Caddy) whose X-Forwarded-For header
+	// is believed. Requests from anywhere else are identified by their own address.
+	TrustedProxies []netip.Prefix
+}
+
+// Trusted reports whether addr is one of the configured reverse proxies.
+func (c *Config) Trusted(addr netip.Addr) bool {
+	for _, p := range c.TrustedProxies {
+		if p.Contains(addr.Unmap()) {
+			return true
+		}
+	}
+	return false
+}
+
+func parsePrefixes(list string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, f := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' }) {
+		if !strings.Contains(f, "/") {
+			ip := net.ParseIP(f)
+			if ip == nil {
+				return nil, fmt.Errorf("REIRISTA_TRUSTED_PROXIES: %q is not an IP address or CIDR range", f)
+			}
+			a, _ := netip.AddrFromSlice(ip)
+			out = append(out, netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen()))
+			continue
+		}
+		p, err := netip.ParsePrefix(f)
+		if err != nil {
+			return nil, fmt.Errorf("REIRISTA_TRUSTED_PROXIES: %q is not an IP address or CIDR range", f)
+		}
+		out = append(out, p.Masked())
+	}
+	return out, nil
 }
 
 // LoadEnvFile sets variables from a KEY=VALUE file without overriding the real environment.
@@ -75,6 +111,9 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("REIRISTA_BASE_URL must be an http(s) URL, got %q", c.BaseURL)
 	}
 	c.SecureCookie = u.Scheme == "https"
+	if c.TrustedProxies, err = parsePrefixes(env("REIRISTA_TRUSTED_PROXIES", "")); err != nil {
+		return nil, err
+	}
 	if c.AdminPass == "" || c.AdminPass == "change-me" {
 		return nil, errors.New("set REIRISTA_ADMIN_PASSWORD to a real password (it is empty or still the example value)")
 	}

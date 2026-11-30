@@ -1,0 +1,10 @@
+.git
+dist
+data
+reference/archive
+**/__pycache__
+**/node_modules
+deploy/.env
+deploy/data
+deploy/backups
+*.db

@@ -443,3 +443,10 @@ body.app { height: auto; min-height: 100%; }
   .selbar select { max-width: 96px; margin-left: 8px; }
   .selbar .acts button { margin-left: 8px; }
 }
+
+/* RAW options on the upload page */
+.raw-opts { margin: 20px auto 0; max-width: 640px; font-size: 13px; color: #595959; }
+.raw-opts label { display: inline-block; margin: 6px 10px; }
+.raw-opts select { margin-left: 6px; font: inherit; }
+.raw-help { margin: 12px auto 0; max-width: 560px; font-size: 12px; color: #6B6B6B; }
+.queue .note { color: #6B6B6B; font-size: 12px; }

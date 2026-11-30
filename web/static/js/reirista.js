@@ -410,22 +410,61 @@
       st.appendChild(document.createTextNode(text));
       if (cls) { addClass(li, cls); }
     }
+    // RAW options on the upload page (remembered in this browser)
+    function rawOpts() {
+      var o = { interpolation: "ahd", exposure: 0, useEmbedded: false }, el;
+      if ((el = $('select[name="rawmode"]', form))) { o.useEmbedded = el.value === "camera"; }
+      if ((el = $('select[name="rawexposure"]', form))) { o.exposure = parseFloat(el.value) || 0; }
+      if ((el = $('select[name="rawdemosaic"]', form))) { o.interpolation = el.value === "ppg" ? "ppg" : "ahd"; }
+      return o;
+    }
+    $$("select.rawpref", form).forEach(function (el) {
+      var saved = store("reirista.raw." + el.name);
+      if (saved !== null && saved !== undefined) { el.value = saved; }
+      el.addEventListener("change", function () { store("reirista.raw." + el.name, el.value); }, false);
+    });
     function next() {
       if (busy) { return; }
       var job = pending.shift();
       if (!job) { finished(); return; }
       busy = true;
+      var bar = $(".bar i", job.li), R = window.ReiristaRawUpload;
+      if (R && R.isRaw(job.file.name)) {
+        // RAW: develop on this device, then upload only the JPEG.
+        R.prepare(job.file, rawOpts(), function (stage, p) {
+          status(job.li, stage + (p > 0 && p < 1 ? " " + Math.round(p * 100) + "%" : ""));
+          bar.style.width = Math.round((p || 0) * 50) + "%";
+        }, function (err, out) {
+          if (err) {
+            busy = false;
+            status(job.li, "Could not develop: " + err.message, "fail");
+            failed++;
+            next();
+            return;
+          }
+          var note = $(".note", job.li) || document.createElement("span");
+          note.className = "note";
+          note.innerHTML = "";
+          note.appendChild(document.createTextNode(" \u2192 " + out.name + ", " + out.note));
+          $(".nm", job.li).appendChild(note);
+          send(job, out.blob, out.name, 50);
+        });
+        return;
+      }
+      send(job, job.file, job.file.name, 0);
+    }
+    function send(job, blob, name, startPct) {
       var fd = new FormData();
       fd.append("csrf", csrf);
       fd.append("album", albumSlug());
-      fd.append("files", job.file, job.file.name);
-      var x = new XMLHttpRequest(), bar = $(".bar i", job.li);
+      fd.append("files", blob, name);
+      var x = new XMLHttpRequest(), bar = $(".bar i", job.li), span = 95 - startPct;
       x.open("POST", form.getAttribute("action"), true);
       x.setRequestHeader("X-Requested-With", "XMLHttpRequest");
       x.setRequestHeader("X-CSRF-Token", csrf);
       if (x.upload) {
         x.upload.onprogress = function (e) {
-          if (e.lengthComputable) { bar.style.width = Math.round(e.loaded / e.total * 95) + "%"; }
+          if (e.lengthComputable) { bar.style.width = Math.round(startPct + e.loaded / e.total * span) + "%"; }
           if (e.loaded === e.total) { status(job.li, "Processing"); }
         };
       }

@@ -48,6 +48,9 @@ def login(ctx):
 
 with sync_playwright() as p:
     br = p.chromium.launch()
+    if os.environ.get("REIRISTA_TEST_INSECURE"):  # accept a local test certificate (Caddy's "localhost" CA)
+        _new_context = br.new_context
+        br.new_context = lambda **kw: _new_context(ignore_https_errors=True, **kw)
 
     # ---- discover URLs
     ctx = br.new_context()

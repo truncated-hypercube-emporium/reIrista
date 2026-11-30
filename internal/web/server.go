@@ -13,6 +13,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"sync"
@@ -98,6 +99,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.Set("X-Frame-Options", "SAMEORIGIN")
 	h.Set("Referrer-Policy", "same-origin")
 	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'none'")
+	// With an https public URL, the owner area only ever runs over HTTPS. Public pages
+	// may also be served over plain HTTP (deploy/Caddyfile.legacy) for 2014-era devices
+	// that cannot verify modern certificates; sign-in never is.
+	if s.cfg.SecureCookie && !s.isHTTPS(r) && strings.HasPrefix(r.URL.Path, "/admin") {
+		http.Redirect(w, r, s.cfg.BaseURL+r.URL.RequestURI(), http.StatusMovedPermanently)
+		return
+	}
 	start := time.Now()
 	rw := &statusWriter{ResponseWriter: w, status: 200}
 	s.mux.ServeHTTP(rw, r)
@@ -302,16 +310,48 @@ func safeNext(n string) string {
 	return "/admin/"
 }
 
-func clientIP(r *http.Request) string {
+// isHTTPS reports whether the visitor's connection is TLS: directly, or as reported by
+// a trusted reverse proxy in X-Forwarded-Proto.
+func (s *Server) isHTTPS(r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		return false
+	}
+	peer, err := netip.ParseAddr(host)
+	return err == nil && s.cfg.Trusted(peer) && strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+}
+
+// clientIP is the visitor's address. Behind a trusted reverse proxy it is taken from
+// X-Forwarded-For, read right to left and skipping our own proxies, so a client cannot
+// pick its own address by sending the header itself.
+func (s *Server) clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	peer, err := netip.ParseAddr(host)
+	if err != nil || !s.cfg.Trusted(peer) {
+		return host
+	}
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(hops) - 1; i >= 0; i-- {
+		a, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+		if err != nil {
+			break // malformed: stop at the last address we could trust
+		}
+		if !s.cfg.Trusted(a) {
+			return a.Unmap().String()
+		}
+		host = a.Unmap().String()
 	}
 	return host
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	ip := clientIP(r)
+	ip := s.clientIP(r)
 	if !s.logins.allow(ip) {
 		s.renderLogin(w, r, http.StatusTooManyRequests, "Too many attempts. Wait 15 minutes and try again.")
 		return

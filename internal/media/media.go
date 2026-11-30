@@ -32,7 +32,7 @@ import (
 	"reirista/internal/store"
 )
 
-var ErrUnsupported = errors.New("unsupported file: only JPEG photos can be uploaded for now (RAW support is planned)")
+var ErrUnsupported = errors.New("unsupported file: only JPEG photos can be uploaded; Canon RAW files (CR2, CRW, CR3) are developed in your browser first, which needs JavaScript")
 
 const (
 	TileHeight = 400

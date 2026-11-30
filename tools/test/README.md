@@ -37,3 +37,16 @@ leave room for photos.
 `theme_checks.py` (same arguments) checks the theme matrix (system light/dark × Auto, Light,
 Dark), WCAG AA contrast of every visible text element in both themes at desktop and phone
 sizes with JS on and off, and the no-JS theme links.
+
+## Canon RAW
+
+```sh
+node tools/test/raw_checks.js OUT_DIR FILE.CR2 FILE.CRW FILE.CR3 ...   # needs dcraw; compares every raw pixel with dcraw -D
+python3 tools/test/raw_upload_checks.py http://127.0.0.1:8080 admin PASSWORD FILE.CR2 ...   # develop + upload in Chromium
+```
+
+```sh
+NUFRAW_BATCH=/path/to/nufraw-batch node tools/test/nufraw_compare.js TMP_DIR FILE.CR2 ...   # pixel comparison with nUFRaw
+```
+
+CC0 sample files: https://raw.pixls.us (check each file's licence column).

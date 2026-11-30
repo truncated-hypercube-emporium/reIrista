@@ -1,0 +1,13 @@
+# Reirista behind Caddy: automatic HTTPS, HTTP redirects to HTTPS.
+# REIRISTA_SITE_ADDRESS is your domain (photos.example.com), or "localhost" to test
+# (Caddy then uses its own local certificate authority).
+(reirista) {
+	encode gzip
+	header -Server
+	reverse_proxy reirista:8080
+}
+
+{$REIRISTA_SITE_ADDRESS:localhost} {
+	import reirista
+	header Strict-Transport-Security "max-age=31536000"
+}

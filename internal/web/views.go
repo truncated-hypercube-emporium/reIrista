@@ -216,7 +216,8 @@ func loadTemplates(assets fs.FS) (map[string]*template.Template, string, error) 
 	}
 	// Asset version for cache busting: hash of the CSS and JS.
 	h := sha256.New()
-	for _, f := range []string{"web/static/css/reirista.css", "web/static/css/dark.css", "web/static/js/reirista.js"} {
+	for _, f := range []string{"web/static/css/reirista.css", "web/static/css/dark.css", "web/static/js/reirista.js",
+		"web/static/js/raw/canon-data.js", "web/static/js/raw/raw-decode.js", "web/static/js/raw/raw-upload.js", "web/static/js/raw/raw-worker.js"} {
 		b, _ := fs.ReadFile(assets, f)
 		h.Write(b)
 	}

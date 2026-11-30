@@ -110,7 +110,7 @@ Reirista/
 3. **Backend MVP:** upload, thumbnail/EXIF pipeline, SQLite, admin login.
 4. **Local hosting:** Dockerfile, docker-compose, Caddyfile, systemd unit, backup script.
    Run it on your hardware.
-5. **Power features:** RAW support, filters, embeds, bulk edit.
+5. **Power features:** ~~RAW support~~ (done: in-browser Canon RAW development, see `docs/RAW.md`), filters, embeds, bulk edit.
 
 ## 8. Still open
 

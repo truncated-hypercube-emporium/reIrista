@@ -38,7 +38,8 @@ What works now: JPEG upload (drag and drop, progress, duplicate detection), EXIF
 and orientation, the timeline, albums (create, rename, cover, remove, delete), album
 downloads (single originals and zip, can be switched off per album), title and caption
 editing, and the public portfolio, album, viewer and slideshow pages. A dark theme follows
-the system setting, and visitors can pick Auto, Light or Dark from the footer. RAW files, search
+the system setting, and visitors can pick Auto, Light or Dark from the footer. Canon RAW files (CR2,
+CRW, CR3) are developed in the browser before upload; see [docs/RAW.md](docs/RAW.md). Search
 and filters come in roadmap step 5; Docker and systemd packaging in step 4.
 
 Tests:

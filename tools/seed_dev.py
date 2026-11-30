@@ -18,7 +18,11 @@ data = json.load(open(os.path.join(MOCK, "data.json")))
 byid = {p["id"]: p for p in data["photos"]}
 
 jar = http.cookiejar.CookieJar()
-op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+handlers = [urllib.request.HTTPCookieProcessor(jar)]
+if os.environ.get("REIRISTA_TEST_INSECURE"):  # accept a local test certificate (Caddy's "localhost" CA)
+    import ssl
+    handlers.append(urllib.request.HTTPSHandler(context=ssl._create_unverified_context()))
+op = urllib.request.build_opener(*handlers)
 
 
 def post(path, fields):

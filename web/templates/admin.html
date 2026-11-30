@@ -68,13 +68,23 @@
     <input type="hidden" name="csrf" value="{{.CSRF}}">
     {{icon "upload" ""}}
     <h2>Drag photos here to upload</h2>
-    <p>JPEG photos up to {{.MaxMB}} MB each. RAW support is planned.</p>
+    <p>JPEG photos up to {{.MaxMB}} MB each, and Canon RAW files (CR2, CRW, CR3).</p>
     {{if .Albums}}<p class="to-album"><label>Add to album <select name="album"><option value="">None</option>{{range .Albums}}<option value="{{.Slug}}">{{.Title}}</option>{{end}}</select></label></p>{{end}}
-    <label class="btn">Choose files<input id="files" type="file" name="files" multiple accept="image/jpeg"></label>
-    <noscript><p><button class="btn" type="submit">Upload</button></p></noscript>
+    <label class="btn">Choose files<input id="files" type="file" name="files" multiple accept="image/jpeg,.cr2,.crw,.cr3"></label>
+    <noscript><p><button class="btn" type="submit">Upload</button></p><p class="raw-help">RAW files need JavaScript: they are developed in the browser before upload.</p></noscript>
+    <div class="raw-opts js-only">
+      <p class="raw-help">RAW files are developed on this device with the UFRaw method, and only the finished JPEG is uploaded.
+        CR3 and sRAW files use the camera's own full-size JPEG.</p>
+      <label>RAW files <select class="rawpref" name="rawmode"><option value="develop">Develop (UFRaw method)</option><option value="camera">Use the camera's JPEG</option></select></label>
+      <label>Exposure <select class="rawpref" name="rawexposure"><option value="-1">−1 EV</option><option value="-0.5">−0.5 EV</option><option value="0" selected>0 EV (UFRaw default)</option><option value="0.5">+0.5 EV</option><option value="1">+1 EV</option></select></label>
+      <label>Demosaic <select class="rawpref" name="rawdemosaic"><option value="ahd">AHD (UFRaw default)</option><option value="ppg">PPG (faster)</option></select></label>
+    </div>
   </form>
   <ul class="queue"></ul>
 </div>
+<script src="/static/js/raw/canon-data.js?v={{.AssetVersion}}"></script>
+<script src="/static/js/raw/raw-decode.js?v={{.AssetVersion}}"></script>
+<script src="/static/js/raw/raw-upload.js?v={{.AssetVersion}}"></script>
 {{end}}
 
 {{define "settings.content"}}

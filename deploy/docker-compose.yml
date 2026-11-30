@@ -1,0 +1,61 @@
+# Reirista + Caddy (HTTPS reverse proxy). From this folder:
+#   cp .env.example .env   # then edit it
+#   docker compose up -d --build
+# See deploy/README.md for home-hosting, old-device and backup notes.
+
+name: reirista
+
+services:
+  reirista:
+    build:
+      context: ..
+      args:
+        VERSION: ${REIRISTA_VERSION:-local}
+    image: reirista:${REIRISTA_VERSION:-local}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Fixed inside the container; where the data lives on the host is the volume below.
+      REIRISTA_DATA_DIR: /data
+      REIRISTA_PORT: "8080"
+      # Only Caddy's fixed address may report visitors' real addresses.
+      REIRISTA_TRUSTED_PROXIES: ${REIRISTA_CADDY_IP:-172.30.57.10}
+    volumes:
+      - reirista-data:/data
+      - reirista-backups:/backups
+    networks: [web]
+    # Not published to the host: everything goes through Caddy.
+    expose: ["8080"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      reirista:
+        condition: service_healthy
+    ports:
+      - "${REIRISTA_HTTP_PORT:-80}:80"
+      - "${REIRISTA_HTTPS_PORT:-443}:443"
+      - "${REIRISTA_HTTPS_PORT:-443}:443/udp"
+    environment:
+      REIRISTA_SITE_ADDRESS: ${REIRISTA_SITE_ADDRESS:-localhost}
+    volumes:
+      # Caddyfile (HTTPS only) or Caddyfile.legacy (also plain HTTP for 2014-era devices)
+      - ./${REIRISTA_CADDYFILE:-Caddyfile}:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      web:
+        ipv4_address: ${REIRISTA_CADDY_IP:-172.30.57.10}
+
+networks:
+  web:
+    ipam:
+      config:
+        - subnet: ${REIRISTA_DOCKER_SUBNET:-172.30.57.0/24}
+
+volumes:
+  reirista-data:
+  reirista-backups:
+  caddy-data:
+  caddy-config:
