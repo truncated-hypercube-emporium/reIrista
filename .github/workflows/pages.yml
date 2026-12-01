@@ -32,7 +32,7 @@ jobs:
           python3 tools/static_export.py "$RUNNER_TEMP/reirista" "$RUNNER_TEMP/photos" "$RUNNER_TEMP/site" \
             --base "/${GITHUB_REPOSITORY#*/}" \
             --origin "https://${GITHUB_REPOSITORY_OWNER}.github.io" \
-            --owner "Photonic Theif" --album "Scratch album" \
+            --owner "Photonic Thief" --album "Scratch album" \
             --source-url "https://github.com/$GITHUB_REPOSITORY"
       - uses: actions/upload-pages-artifact@v3
         with:
