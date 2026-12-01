@@ -191,8 +191,13 @@
     tmp.innerHTML = html;
     return $("#viewer", tmp);
   }
+  // the same query as the phone layout in the stylesheet
+  var PHONE = "only screen and (max-width: 600px), only screen and (max-width: 960px) and (max-height: 500px)";
+  function isPhone() { return !!(window.matchMedia && window.matchMedia(PHONE).matches); }
   function applyInfoPref(v) {
-    if (store("reirista.info") === "off") { addClass(v, "info-off"); }
+    // over the photo on a phone the panel covers most of it, so there it starts closed
+    var phone = V.phone = isPhone();
+    toggleClass(v, "info-off", phone ? store("reirista.info.phone") !== "on" : store("reirista.info") === "off");
   }
   function showViewer(v, url, mode) {
     zoomOut();
@@ -216,6 +221,16 @@
     if (!v) { return; }
     var main = $(".viewer-main", v), stage = $(".viewer-stage", v), img = stage && $("img", stage);
     if (!main || !img) { return; }
+    if (isPhone() !== V.phone) { // turned, or resized into or out of the phone layout
+      if (v === V.el) { zoomOut(); }
+      removeClass(v, "info-anim"); applyInfoPref(v);
+    }
+    if (V.phone) {
+      main.style.height = "";
+      zoomFill(v);
+      if (!img.complete) { img.onload = function () { sizeViewer(v); }; }
+      return;
+    }
     var vw = window.innerWidth || docEl.clientWidth, vh = viewportH();
     if (vw > 1024 && vw > vh) { main.style.height = ""; return; } // side-panel layout: CSS sizes it
     var cs = window.getComputedStyle(stage), num = function (x) { return parseFloat(cs[x]) || 0; };
@@ -266,8 +281,9 @@
   function toggleInfo() {
     if (!V.el) { return; }
     var off = !hasClass(V.el, "info-off");
+    addClass(V.el, "info-anim"); // slide it on phones, but not when a page first shows
     toggleClass(V.el, "info-off", off);
-    store("reirista.info", off ? "off" : "on");
+    store(isPhone() ? "reirista.info.phone" : "reirista.info", off ? "off" : "on");
     zoomApply();
   }
 
@@ -279,15 +295,22 @@
   var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
   var PAN = { 37: [1, 0], 38: [0, 1], 39: [-1, 0], 40: [0, -1] };
 
+  // On phones the photo instead fills the screen (Z.fill), cropped, and is dragged about;
+  // a tap switches between that and native size.
   function zoomRoom() {
     var r = Z.stage.getBoundingClientRect(), panel = $(".viewer-panel", V.el);
-    return { w: r.width - (panel ? panel.offsetWidth : 0), h: r.height };
+    var beside = panel && !isPhone() && window.getComputedStyle(panel).position === "absolute";
+    return { sw: r.width, w: r.width - (beside ? panel.offsetWidth : 0), h: r.height };
   }
   function zoomApply() {
     if (!Z) { return; }
-    var dpr = window.devicePixelRatio || 1, room = zoomRoom(), w = Z.img.naturalWidth / dpr, h = Z.img.naturalHeight / dpr;
-    if (Z.w && Z.w !== w) { Z.x *= w / Z.w; Z.y *= h / Z.h; } // browser zoom changed
-    Z.w = w; Z.h = h;
+    var dpr = window.devicePixelRatio || 1, room = zoomRoom(), nw = Z.img.naturalWidth, nh = Z.img.naturalHeight;
+    var s = Z.fill ? Math.max(room.w / nw, room.h / nh) : 1 / dpr, w = nw * s, h = nh * s;
+    if (Z.w && (Z.w !== w || Z.sw !== room.sw || Z.sh !== room.h)) { // resized: keep the middle in the middle
+      Z.x = room.sw / 2 - (Z.sw / 2 - Z.x) * w / Z.w;
+      Z.y = room.h / 2 - (Z.sh / 2 - Z.y) * h / Z.h;
+    }
+    Z.w = w; Z.h = h; Z.sw = room.sw; Z.sh = room.h;
     Z.canPan = w > room.w + 1 || h > room.h + 1;
     Z.x = w <= room.w ? (room.w - w) / 2 : Math.min(0, Math.max(room.w - w, Z.x));
     Z.y = h <= room.h ? (room.h - h) / 2 : Math.min(0, Math.max(room.h - h, Z.y));
@@ -296,25 +319,47 @@
     Z.img.style.webkitTransform = t; Z.img.style.transform = t;
     toggleClass(V.el, "can-pan", Z.canPan);
   }
-  function zoomIn(stage, cx, cy) {
-    var img = $("img", stage);
-    if (!img || !img.naturalWidth) { return; } // not loaded yet
-    var b = img.getBoundingClientRect(), nw = img.naturalWidth, nh = img.naturalHeight, s = Math.min(b.width / nw, b.height / nh);
-    var u = (cx - b.left - (b.width - nw * s) / 2) / (nw * s), v = (cy - b.top - (b.height - nh * s) / 2) / (nh * s);
-    u = Math.min(1, Math.max(0, u)); v = Math.min(1, Math.max(0, v));
-    addClass(V.el, "zoomed");
-    Z = { stage: stage, img: img, x: 0, y: 0 };
-    var r = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    Z.x = cx - r.left - u * nw / dpr; Z.y = cy - r.top - v * nh / dpr;
+  // Shows the photo at native or fill size with its point (u, v), 0 to 1, at (cx, cy) on the screen.
+  function zoomTo(v, fill, u, w, cx, cy) {
+    var stage = $(".viewer-stage", v), img = $("img", stage);
+    addClass(v, "zoomed");
+    Z = { stage: stage, img: img, fill: fill, x: 0, y: 0 };
+    zoomApply(); // sets the size
+    var r = stage.getBoundingClientRect();
+    Z.x = cx - r.left - u * Z.w; Z.y = cy - r.top - w * Z.h;
     zoomApply();
-    if (!stage.zoomBound) {
-      stage.zoomBound = true;
-      stage.addEventListener("touchstart", zoomTouchStart, false);
-      stage.addEventListener("touchmove", zoomTouchMove, passiveOff);
-      stage.addEventListener("touchend", zoomDragEnd, false);
-      stage.addEventListener("touchcancel", zoomDragEnd, false);
-      stage.addEventListener("dragstart", function (e) { if (Z) { e.preventDefault(); } }, false);
-    }
+    zoomBind(stage);
+  }
+  function zoomPoint(cx, cy) { // the point of the photo at (cx, cy)
+    var img = $(".viewer-stage img", V.el), b = img.getBoundingClientRect(), nw = img.naturalWidth, nh = img.naturalHeight;
+    var s = Math.min(b.width / nw, b.height / nh);
+    var u = (cx - b.left - (b.width - nw * s) / 2) / (nw * s), v = (cy - b.top - (b.height - nh * s) / 2) / (nh * s);
+    return { u: Math.min(1, Math.max(0, u)), v: Math.min(1, Math.max(0, v)) };
+  }
+  function zoomToggle(cx, cy) {
+    if (!$(".viewer-stage img", V.el).naturalWidth) { return; } // not loaded yet
+    if (isPhone() && !Z) { zoomFill(V.el); }
+    var native = Z && !Z.fill;
+    if (native && !isPhone()) { zoomOut(); return; }
+    var p = zoomPoint(cx, cy);
+    zoomTo(V.el, native, p.u, p.v, cx, cy);
+  }
+  function zoomFill(v) { // phones: called until the photo's size is known
+    var stage = $(".viewer-stage", v), img = stage && $("img", stage);
+    if (!img || Z || v !== V.el) { return; }
+    zoomBind(stage);
+    if (!img.naturalWidth) { return; }
+    var r = stage.getBoundingClientRect();
+    zoomTo(v, true, 0.5, 0.5, r.left + r.width / 2, r.top + r.height / 2);
+  }
+  function zoomBind(stage) {
+    if (stage.zoomBound) { return; }
+    stage.zoomBound = true;
+    stage.addEventListener("touchstart", zoomTouchStart, false);
+    stage.addEventListener("touchmove", zoomTouchMove, passiveOff);
+    stage.addEventListener("touchend", zoomDragEnd, false);
+    stage.addEventListener("touchcancel", zoomDragEnd, false);
+    stage.addEventListener("dragstart", function (e) { if (Z) { e.preventDefault(); } }, false);
   }
   function zoomOut() {
     if (!Z) { return; }
@@ -335,6 +380,7 @@
   }
   function zoomDragEnd() { zDrag = null; if (V.el) { removeClass(V.el, "panning"); } }
   function zoomTouchStart(e) {
+    if (!Z && isPhone()) { zoomFill(V.el); }
     if (!Z) { return; }
     if (e.touches.length === 1) { zoomDragStart(e.touches[0].clientX, e.touches[0].clientY); } else { zoomDragEnd(); }
   }
@@ -694,7 +740,7 @@
       var stage = closest(t, "viewer-stage");
       if (stage) {
         if (zMoved) { zMoved = false; return; } // the end of a drag
-        if (Z) { zoomOut(); } else { zoomIn(stage, e.clientX, e.clientY); }
+        zoomToggle(e.clientX, e.clientY);
         return;
       }
     }
@@ -739,7 +785,8 @@
       return;
     }
     if (V.el) {
-      if (Z) {
+      if (Z && !Z.fill) {
+        if (k === 27 && isPhone()) { zoomToggle(docEl.clientWidth / 2, viewportH() / 2); return; }
         if (k === 27) { zoomOut(); return; }
         if (PAN[k] && Z.canPan && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); zoomKey(k); return; }
       }

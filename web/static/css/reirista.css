@@ -175,7 +175,7 @@ html.touch .viewer-stage { cursor: pointer; } /* iOS only sends clicks to elemen
 .viewer-panel .viewer-bg, .viewer-panel .viewer-shade { left: auto; width: 100vw; }
 .viewer-panel .viewer-shade { background: #222; opacity: .8; }
 .viewer-nav.next { right: 432px; }
-.viewer.info-off .viewer-info, .viewer.info-off .viewer-panel { display: none; }
+.viewer.info-off .viewer-panel { display: none; }
 .viewer.info-off .viewer-nav.next { right: 24px; }
 html.no-js .viewer-main { right: 408px; } /* no button to hide the panel, so it stays beside the photo */
 html.no-js .viewer-nav.next { right: 24px; }
@@ -187,9 +187,9 @@ html.no-js .viewer-nav.next { right: 24px; }
   .viewer-main { height: 672px; height: -webkit-calc(100vh - 96px); height: calc(100vh - 96px); }
   .viewer-info { position: relative; top: auto; right: auto; bottom: auto; width: 408px; margin: 0 auto;
     padding: 24px 0 48px; border-top: 0; overflow: visible; }
-  .viewer .viewer-panel { display: none; }
+  .viewer .viewer-panel, .viewer.info-off .viewer-panel { display: block; position: relative; width: auto; overflow: visible; background: none; }
+  .viewer .viewer-panel .viewer-bg, .viewer .viewer-panel .viewer-shade { display: none; }
   .viewer-nav.next, .viewer.info-off .viewer-nav.next, html.no-js .viewer-nav.next { right: 24px; }
-  .viewer.info-off .viewer-info { display: block; }
   html.js .viewer .info-toggle { display: none !important; } /* panel always shows below the photo */
   /* at native size the photo takes the whole window, over the details below it */
   .viewer.zoomed .viewer-main { position: fixed; height: auto !important; z-index: 4; background: inherit; }
@@ -423,6 +423,30 @@ body.app { height: auto; min-height: 100%; }
    so the info panel isn't pushed far below a sea of grey */
 @media only screen and (max-aspect-ratio: 3/5) {
   .viewer.wide .viewer-main { height: 67vw; }
+}
+/* phones (the same query as PHONE in the script): the photo fills the screen and is dragged
+   about, and the info panel slides down over it. Without JS they get the stacked layout. */
+@media only screen and (max-width: 600px), only screen and (max-width: 960px) and (max-height: 500px) {
+  html.js .viewer { overflow: hidden; }
+  html.js .viewer .viewer-main { position: absolute; top: 0; right: 0; bottom: 0; left: 0; height: auto !important; z-index: 1; }
+  html.js .viewer .viewer-bar { position: absolute; z-index: 3; }
+  html.js .viewer .viewer-stage { overflow: hidden; -ms-touch-action: pinch-zoom; touch-action: pinch-zoom; }
+  html.js .viewer .viewer-stage img { -o-object-fit: cover; object-fit: cover; } /* until the script has its size */
+  html.js .viewer .info-toggle { display: block !important; }
+  html.js .viewer .viewer-panel { display: block; position: absolute; top: 0; right: 0; bottom: auto; left: 0; z-index: 2;
+    width: auto; overflow: hidden; background: #333; }
+  html.js .viewer .viewer-panel .viewer-bg { display: block; right: auto; bottom: auto; left: 0; width: 100vw; height: 100vh;
+    -webkit-filter: blur(30px); filter: blur(30px); -webkit-transform: scale(1.3); transform: scale(1.3); }
+  html.js .viewer .viewer-panel .viewer-shade { display: block; left: 0; width: auto; }
+  html.js .viewer .viewer-info { position: relative; width: auto; max-height: 75vh; margin: 0; padding: 8px 24px 24px;
+    border-top: 56px solid transparent; -webkit-box-sizing: border-box; box-sizing: border-box;
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+  html.js .viewer.info-off .viewer-panel { visibility: hidden; -webkit-transform: translateY(-100%); transform: translateY(-100%); }
+  html.js .viewer.info-anim .viewer-panel {
+    -webkit-transition: -webkit-transform .3s ease, visibility .3s; transition: transform .3s ease, visibility .3s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.js .viewer.info-anim .viewer-panel { -webkit-transition: none; transition: none; }
 }
 /* slideshow title on short screens */
 @media only screen and (max-height: 480px) {
