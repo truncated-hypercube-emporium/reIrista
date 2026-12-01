@@ -171,7 +171,7 @@ A full-screen layer with a `#333` background. On desktop it shows a blurred copy
 - **Info panel order** (exact): title and caption, rating; date, then file (format; table of File / Size / Dimensions); device (Camera, Lens); EXIF; ownership (Author, Copyright). Owner-only sections (tags, albums, upload source) appear only in the admin area.
 - **EXIF grid** (exact, 3 rows × 2): Aperture | Shutter speed / Focal length | ISO / White balance | Flash. Each cell has a 24px icon and a label/value. Empty cells dim the icon to 35%.
 - **At 1024px or less**, the panel stacks **below** the photo and the page scrolls, as irista did. This makes 1024×768 an intentional stacked layout. Below 600px, the panel is full width with 32px padding.
-- **No-JS:** each photo has its own URL, `/a/<album>/<photo>`, rendered server-side with prev/next links. JS turns it into an overlay over the grid, and the back arrow returns to the grid at the same scroll position.
+- **No-JS:** each photo has its own URL, `/a/<album>/<photo>`, rendered server-side with prev/next links. JS turns it into an overlay over the grid, and the back arrow and the browser's Back return to the grid at the same scroll position, also when the grid has to be loaded again (a reload, or a phone dropping the page): its history entry remembers the place, and further pages are fetched until the opened photo is there.
 - **Keys** (JS): ←/→ to navigate, Esc to go back, `i` to toggle the info panel.
 - **Not carried over:** zoom slider, image editor, panorama viewer, and video player (video is a later phase).
 

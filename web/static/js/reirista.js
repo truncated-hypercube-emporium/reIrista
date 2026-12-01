@@ -183,7 +183,7 @@
   // ---------------------------------------------------------------- photo viewer
   // Photo pages are full server-rendered pages. With JS, they are fetched with XHR
   // and shown as an overlay above the grid, as irista's detail page did.
-  var V = { el: null, pushed: false, listUrl: null, scrollY: 0, busy: false };
+  var V = { el: null, pushed: false, listUrl: null, place: null, from: null, url: null, seq: 0, busy: false };
   var canPush = !!(window.history && window.history.pushState);
 
   function viewerFrom(html) {
@@ -199,16 +199,58 @@
     var phone = V.phone = isPhone();
     toggleClass(v, "info-off", phone ? store("reirista.info.phone") !== "on" : store("reirista.info") === "off");
   }
+  // Where the list was when a photo was opened from it. The list's own history entry keeps
+  // a copy too, for when the list has to be loaded afresh: phones drop background pages.
+  // Positions are kept relative to the opened tile, as rows move when the window changes.
+  function markPlace(url) {
+    var p = { y: window.pageYOffset, w: window.innerWidth, href: url, top: null }, t = tileFor(url);
+    if (t) { p.top = t.getBoundingClientRect().top; }
+    return p;
+  }
+  function tileFor(url) {
+    var tiles = $$(".jtile[data-viewer]"), i, a;
+    for (i = 0; i < tiles.length; i++) {
+      a = tiles[i].href ? tiles[i] : $(".tlink", tiles[i]);
+      if (a && a.href === url) { return tiles[i]; }
+    }
+    return null;
+  }
+  function goToPlace(p) {
+    var t = p.top === null ? null : tileFor(p.href), y = p.y, r;
+    if (t) {
+      r = t.getBoundingClientRect();
+      y = r.top + window.pageYOffset - (p.w === window.innerWidth ? p.top : (viewportH() - r.height) / 2);
+    }
+    if (Math.abs(y - window.pageYOffset) > 1) { window.scrollTo(0, y); }
+    lazyCheck();
+  }
+  // Some browsers put back their own idea of the position just after popstate or load.
+  function returnToPlace(p) {
+    goToPlace(p);
+    raf(function () { if (!V.el) { goToPlace(p); } });
+  }
+  function ownScroll(on) {
+    try { if ("scrollRestoration" in window.history) { window.history.scrollRestoration = on ? "manual" : "auto"; } } catch (e) { /* not offered */ }
+  }
+  function viewerState(url) { return { viewer: url, list: V.listUrl || V.from, place: V.place }; }
+
   function showViewer(v, url, mode) {
     zoomOut();
+    // before the page is locked: locking drops its scroll position to 0, and browsers
+    // record the position when an entry is left
+    if (canPush && mode === "push") {
+      ownScroll(true); // the new entry inherits it
+      window.history.replaceState({ place: V.place }, "", window.location.href);
+      window.history.pushState(viewerState(url), "", url);
+      V.pushed = true;
+    } else if (canPush && mode === "replace") { window.history.replaceState(viewerState(url), "", url); }
+    V.url = window.location.href;
     applyInfoPref(v);
     addClass(v, "overlay");
     if (V.el && V.el.parentNode) { V.el.parentNode.replaceChild(v, V.el); } else { document.body.appendChild(v); }
     V.el = v;
     addClass(docEl, "lock");
     sizeViewer(v);
-    if (canPush && mode === "push") { window.history.pushState({ viewer: url }, "", url); V.pushed = true; }
-    else if (canPush && mode === "replace") { window.history.replaceState({ viewer: url }, "", url); }
     var t = v.getAttribute("data-title");
     if (t) { document.title = t; }
     preloadNeighbours(v);
@@ -242,28 +284,38 @@
     if (!img.complete) { img.onload = function () { sizeViewer(v); }; }
   }
 
-  function openViewer(url, mode) {
+  // back: what the history entry knows about the list, when opening by going forward
+  function openViewer(url, mode, back) {
     if (V.busy) { return; }
     V.busy = true;
-    if (!V.el) { V.scrollY = window.pageYOffset; V.listUrl = window.location.href; V.listTitle = document.title; }
+    var seq = ++V.seq;
+    if (!V.el) {
+      V.listTitle = document.title;
+      V.listUrl = back ? back.list : window.location.href;
+      V.place = back ? back.place : markPlace(url);
+      V.pushed = !!(back && back.list);
+    }
     get(url, function (html) {
+      if (seq !== V.seq) { return; } // gone back in the meantime
       V.busy = false;
       var v = viewerFrom(html);
       if (!v) { window.location.href = url; return; }
       showViewer(v, url, mode);
-    }, function () { V.busy = false; window.location.href = url; });
+    }, function () { if (seq === V.seq) { V.busy = false; window.location.href = url; } });
   }
   function closeViewer(fromPop) {
     if (!V.el) { return; }
-    if (!V.listUrl) { window.location.href = $(".back", V.el).href; return; } // standalone photo page
+    if (!V.listUrl && !V.pushed) { window.location.href = $(".back", V.el).href; return; } // standalone photo page
     if (V.pushed && !fromPop) { V.pushed = false; window.history.back(); return; } // popstate finishes it
     zoomOut();
     V.el.parentNode.removeChild(V.el);
-    V.el = null; V.pushed = false;
+    V.el = null; V.pushed = false; V.busy = false; V.seq++;
     removeClass(docEl, "lock");
     if (V.listTitle) { document.title = V.listTitle; }
-    if (!fromPop && canPush) { window.history.replaceState(null, "", V.listUrl); }
-    window.scrollTo(0, V.scrollY);
+    if (canPush) { window.history.replaceState(null, "", fromPop ? window.location.href : V.listUrl); }
+    ownScroll(false);
+    layoutAll(false); // the window may have been turned meanwhile
+    if (V.place) { returnToPlace(V.place); }
     lazyCheck();
   }
   function preloadNeighbours(v) {
@@ -670,10 +722,13 @@
   // ---------------------------------------------------------------- album paging
   // irista appended the next page as you scrolled. Without JS the "More photos" link works.
   var paging = false;
+  var wanted = null; // a place to return to that may be on a page not loaded yet
   function pageCheck() {
-    var more = $(".pager .more");
-    if (!more || paging || $("form.lib")) { return; } // library pages keep plain links
-    if (more.getBoundingClientRect().top > viewportH() + 800) { return; }
+    var more = $(".pager .more"), seeking = wanted && wanted.top !== null && !tileFor(wanted.href);
+    if (paging) { return; }
+    if (!more || $("form.lib")) { settle(); return; } // library pages keep plain links
+    if (!seeking && more.getBoundingClientRect().top > viewportH() + 800) { settle(); return; }
+    if (!seeking) { settle(); }
     paging = true;
     get(more.href, function (html) {
       var tmp = document.createElement("div");
@@ -688,7 +743,11 @@
       paging = false;
       lazyCheck();
       pageCheck();
-    }, function () { paging = false; });
+    }, function () { paging = false; settle(); });
+  }
+  function settle() {
+    var p = wanted;
+    if (p) { wanted = null; returnToPlace(p); }
   }
 
   // ---------------------------------------------------------------- events
@@ -797,8 +856,10 @@
 
   window.addEventListener("popstate", function (e) {
     var st = e.state;
-    if (st && st.viewer) { openViewer(st.viewer, "none"); }
+    if (st && st.viewer) { openViewer(st.viewer, "none", st); }
     else if (V.el && V.listUrl) { closeViewer(true); }
+    else if (V.el && V.url && window.location.href !== V.url) { window.location.reload(); } // the list was dropped: load it
+    else { V.seq++; V.busy = false; }
   }, false);
 
   window.addEventListener("resize", debounce(function () { layoutAll(false); sizeViewer(); zoomApply(); }, 150), false);
@@ -813,8 +874,17 @@
     var v = $("#viewer");
     if (v) { // standalone photo page
       V.el = v; applyInfoPref(v); addClass(docEl, "lock"); sizeViewer(v);
-      if (canPush) { window.history.replaceState({ viewer: window.location.href }, "", window.location.href); }
+      if (canPush) {
+        var st = window.history.state;
+        if (st && st.list) { V.pushed = true; V.place = st.place; V.from = st.list; } // reloaded: its list is one step back
+        window.history.replaceState({ viewer: window.location.href, list: V.from, place: V.place }, "", window.location.href);
+      }
+      V.url = window.location.href;
       preloadNeighbours(v);
+    } else if (canPush && window.history.state && window.history.state.place) { // back in a list that was dropped
+      wanted = window.history.state.place;
+      window.history.replaceState(null, "", window.location.href);
+      ownScroll(false);
     }
     initUpload();
     updateSelection(); // checkboxes may be restored by the browser after Back
