@@ -195,6 +195,7 @@
     if (store("reirista.info") === "off") { addClass(v, "info-off"); }
   }
   function showViewer(v, url, mode) {
+    zoomOut();
     applyInfoPref(v);
     addClass(v, "overlay");
     if (V.el && V.el.parentNode) { V.el.parentNode.replaceChild(v, V.el); } else { document.body.appendChild(v); }
@@ -241,6 +242,7 @@
     if (!V.el) { return; }
     if (!V.listUrl) { window.location.href = $(".back", V.el).href; return; } // standalone photo page
     if (V.pushed && !fromPop) { V.pushed = false; window.history.back(); return; } // popstate finishes it
+    zoomOut();
     V.el.parentNode.removeChild(V.el);
     V.el = null; V.pushed = false;
     removeClass(docEl, "lock");
@@ -266,7 +268,102 @@
     var off = !hasClass(V.el, "info-off");
     toggleClass(V.el, "info-off", off);
     store("reirista.info", off ? "off" : "on");
+    zoomApply();
   }
+
+  // Native-size view: a click on the photo shows it at one photo pixel per screen pixel
+  // around the clicked point, a second click fits it to the page again. Meanwhile dragging
+  // and the cursor keys move it. The info panel doesn't count as room: the photo's right
+  // edge can be brought out from under it.
+  var Z = null, zDrag = null, zMoved = false, zKeys = {}, zTimer = null;
+  var raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+  var PAN = { 37: [1, 0], 38: [0, 1], 39: [-1, 0], 40: [0, -1] };
+
+  function zoomRoom() {
+    var r = Z.stage.getBoundingClientRect(), panel = $(".viewer-panel", V.el);
+    return { w: r.width - (panel ? panel.offsetWidth : 0), h: r.height };
+  }
+  function zoomApply() {
+    if (!Z) { return; }
+    var dpr = window.devicePixelRatio || 1, room = zoomRoom(), w = Z.img.naturalWidth / dpr, h = Z.img.naturalHeight / dpr;
+    if (Z.w && Z.w !== w) { Z.x *= w / Z.w; Z.y *= h / Z.h; } // browser zoom changed
+    Z.w = w; Z.h = h;
+    Z.canPan = w > room.w + 1 || h > room.h + 1;
+    Z.x = w <= room.w ? (room.w - w) / 2 : Math.min(0, Math.max(room.w - w, Z.x));
+    Z.y = h <= room.h ? (room.h - h) / 2 : Math.min(0, Math.max(room.h - h, Z.y));
+    var t = "translate(" + Math.round(Z.x * dpr) / dpr + "px," + Math.round(Z.y * dpr) / dpr + "px)";
+    Z.img.style.width = w + "px"; Z.img.style.height = h + "px";
+    Z.img.style.webkitTransform = t; Z.img.style.transform = t;
+    toggleClass(V.el, "can-pan", Z.canPan);
+  }
+  function zoomIn(stage, cx, cy) {
+    var img = $("img", stage);
+    if (!img || !img.naturalWidth) { return; } // not loaded yet
+    var b = img.getBoundingClientRect(), nw = img.naturalWidth, nh = img.naturalHeight, s = Math.min(b.width / nw, b.height / nh);
+    var u = (cx - b.left - (b.width - nw * s) / 2) / (nw * s), v = (cy - b.top - (b.height - nh * s) / 2) / (nh * s);
+    u = Math.min(1, Math.max(0, u)); v = Math.min(1, Math.max(0, v));
+    addClass(V.el, "zoomed");
+    Z = { stage: stage, img: img, x: 0, y: 0 };
+    var r = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    Z.x = cx - r.left - u * nw / dpr; Z.y = cy - r.top - v * nh / dpr;
+    zoomApply();
+    if (!stage.zoomBound) {
+      stage.zoomBound = true;
+      stage.addEventListener("touchstart", zoomTouchStart, false);
+      stage.addEventListener("touchmove", zoomTouchMove, passiveOff);
+      stage.addEventListener("touchend", zoomDragEnd, false);
+      stage.addEventListener("touchcancel", zoomDragEnd, false);
+      stage.addEventListener("dragstart", function (e) { if (Z) { e.preventDefault(); } }, false);
+    }
+  }
+  function zoomOut() {
+    if (!Z) { return; }
+    var st = Z.img.style;
+    st.width = st.height = st.webkitTransform = st.transform = "";
+    removeClass(V.el, "zoomed"); removeClass(V.el, "can-pan");
+    zoomDragEnd();
+    Z = null; zKeys = {};
+  }
+  function zoomDragStart(x, y) { zMoved = false; zDrag = { x: x, y: y, zx: Z.x, zy: Z.y }; }
+  function zoomDragMove(x, y) {
+    var dx = x - zDrag.x, dy = y - zDrag.y;
+    if (!zMoved && Math.abs(dx) < 5 && Math.abs(dy) < 5) { return; } // still a click
+    zMoved = true;
+    addClass(V.el, "panning");
+    Z.x = zDrag.zx + dx; Z.y = zDrag.zy + dy;
+    zoomApply();
+  }
+  function zoomDragEnd() { zDrag = null; if (V.el) { removeClass(V.el, "panning"); } }
+  function zoomTouchStart(e) {
+    if (!Z) { return; }
+    if (e.touches.length === 1) { zoomDragStart(e.touches[0].clientX, e.touches[0].clientY); } else { zoomDragEnd(); }
+  }
+  function zoomTouchMove(e) {
+    if (!Z || !zDrag || e.touches.length !== 1) { return; } // two fingers: the browser's own pinch
+    e.preventDefault();
+    zoomDragMove(e.touches[0].clientX, e.touches[0].clientY);
+  }
+  function zoomKeyLoop() {
+    var now = +new Date(), dt = Math.min(now - zTimer, 50), dx = 0, dy = 0, k;
+    for (k in zKeys) { if (zKeys.hasOwnProperty(k)) { dx += PAN[k][0]; dy += PAN[k][1]; } }
+    if (!Z || (!dx && !dy && !hasKeys())) { zTimer = null; return; }
+    Z.x += dx * dt * 1.2; Z.y += dy * dt * 1.2; // 1200px a second
+    zoomApply();
+    zTimer = now;
+    raf(zoomKeyLoop);
+  }
+  function hasKeys() { for (var k in zKeys) { if (zKeys.hasOwnProperty(k)) { return true; } } return false; }
+  function zoomKey(k) {
+    if (zKeys[k]) { return; } // key repeat
+    zKeys[k] = true;
+    Z.x += PAN[k][0] * 40; Z.y += PAN[k][1] * 40; // a tap moves at least this far
+    zoomApply();
+    if (zTimer === null) { zTimer = +new Date(); raf(zoomKeyLoop); }
+  }
+  var passiveOff = false;
+  try { // a page-scroll listener must say so to be allowed to cancel scrolling
+    window.addEventListener("reirista-test", null, Object.defineProperty({}, "passive", { get: function () { passiveOff = { passive: false }; return false; } }));
+  } catch (e) { /* old browsers */ }
 
   // ---------------------------------------------------------------- slideshow
   // irista: a title slide on #0A0A0A, then crossfading photos, with a control pill top right.
@@ -594,9 +691,28 @@
       if (nav) { e.preventDefault(); openViewer(nav.href, "replace"); return; }
       if (closest(t, "back")) { e.preventDefault(); closeViewer(false); return; }
       if (closest(t, "info-toggle")) { e.preventDefault(); toggleInfo(); return; }
+      var stage = closest(t, "viewer-stage");
+      if (stage) {
+        if (zMoved) { zMoved = false; return; } // the end of a drag
+        if (Z) { zoomOut(); } else { zoomIn(stage, e.clientX, e.clientY); }
+        return;
+      }
     }
     if (closest(t, "slideshow")) { e.preventDefault(); startShow(readJSON("album-data")); return; }
   }, false);
+
+  document.addEventListener("mousedown", function (e) {
+    zMoved = false;
+    if (Z && e.button === 0 && closest(e.target, "viewer-stage")) { zoomDragStart(e.clientX, e.clientY); }
+  }, false);
+  document.addEventListener("mousemove", function (e) {
+    if (!Z || !zDrag) { return; }
+    if (e.buttons === 0) { zoomDragEnd(); return; } // released outside the window
+    zoomDragMove(e.clientX, e.clientY);
+  }, false);
+  document.addEventListener("mouseup", zoomDragEnd, false);
+  document.addEventListener("keyup", function (e) { delete zKeys[e.keyCode]; }, false);
+  window.addEventListener("blur", function () { zKeys = {}; zoomDragEnd(); }, false);
 
   document.addEventListener("submit", function (e) {
     if (hasClass(e.target, "find")) { tidyFind(e.target); }
@@ -623,6 +739,10 @@
       return;
     }
     if (V.el) {
+      if (Z) {
+        if (k === 27) { zoomOut(); return; }
+        if (PAN[k] && Z.canPan && !e.altKey && !e.ctrlKey && !e.metaKey) { e.preventDefault(); zoomKey(k); return; }
+      }
       if (k === 37) { navViewer("prev"); } else if (k === 39) { navViewer("next"); }
       else if (k === 27) { closeViewer(false); } else if (k === 73) { toggleInfo(); }
     }
@@ -634,12 +754,12 @@
     else if (V.el && V.listUrl) { closeViewer(true); }
   }, false);
 
-  window.addEventListener("resize", debounce(function () { layoutAll(false); sizeViewer(); }, 150), false);
+  window.addEventListener("resize", debounce(function () { layoutAll(false); sizeViewer(); zoomApply(); }, 150), false);
   window.addEventListener("scroll", throttle(function () { lazyCheck(); pageCheck(); }, 100), false);
   document.addEventListener("change", function (e) {
     if (closest(e.target, "pick")) { updateSelection(); }
   }, false);
-  window.addEventListener("orientationchange", function () { setTimeout(function () { layoutAll(false); sizeViewer(); }, 300); }, false);
+  window.addEventListener("orientationchange", function () { setTimeout(function () { layoutAll(false); sizeViewer(); zoomApply(); }, 300); }, false);
 
   function boot() {
     layoutAll(false);

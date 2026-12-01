@@ -149,6 +149,16 @@ html.lock, html.lock body { overflow: hidden; }
 @supports (object-fit: contain) {
   .viewer-stage img { width: 100%; height: 100%; -o-object-fit: contain; object-fit: contain; }
 }
+/* a click shows the photo at its native size, moved by dragging and the cursor keys (script) */
+html.js .viewer-stage { cursor: pointer; cursor: -webkit-zoom-in; cursor: zoom-in; }
+html.touch .viewer-stage { cursor: pointer; } /* iOS only sends clicks to elements with this cursor */
+.viewer.zoomed { overflow: hidden; }
+.viewer.zoomed .viewer-stage { overflow: hidden; cursor: pointer; cursor: -webkit-zoom-out; cursor: zoom-out;
+  -ms-touch-action: pinch-zoom; touch-action: pinch-zoom;
+  -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none; }
+.viewer.can-pan .viewer-stage { cursor: move; cursor: -webkit-grab; cursor: grab; }
+.viewer.panning .viewer-stage { cursor: move; cursor: -webkit-grabbing; cursor: grabbing; }
+.viewer.zoomed .viewer-stage img { right: auto; bottom: auto; margin: 0; max-width: none; max-height: none; }
 .viewer-nav { position: absolute; top: 50%; z-index: 2; width: 48px; height: 48px; margin-top: -24px;
   border-radius: 50%; background: rgba(89,89,89,.6); color: #fff; }
 .viewer-nav .icon { width: 32px; height: 32px; margin: 8px; }
@@ -181,6 +191,9 @@ html.no-js .viewer-nav.next { right: 24px; }
   .viewer-nav.next, .viewer.info-off .viewer-nav.next, html.no-js .viewer-nav.next { right: 24px; }
   .viewer.info-off .viewer-info { display: block; }
   html.js .viewer .info-toggle { display: none !important; } /* panel always shows below the photo */
+  /* at native size the photo takes the whole window, over the details below it */
+  .viewer.zoomed .viewer-main { position: fixed; height: auto !important; z-index: 4; background: inherit; }
+  .viewer.zoomed .viewer-bar { position: fixed; z-index: 5; }
 }
 @media only screen and (max-width: 600px) {
   .viewer-nav { width: 40px; height: 40px; margin-top: -20px; }

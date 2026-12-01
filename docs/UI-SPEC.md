@@ -144,7 +144,9 @@ irista positioned every tile absolutely with `translate3d` from JavaScript. With
 ### 3.2 Photo viewer (irista "detailPage"): **adapted**
 Reirista departs from irista here: the photo fills the window edge to edge (whole, and
 enlarged if it is small), and the info panel lies over it on its own copy of the blurred backdrop,
-under an 80% shade. Without JS the panel can't be hidden, so it stays beside the photo. irista's layout is drawn below.
+under an 80% shade. Without JS the panel can't be hidden, so it stays beside the photo.
+A click on the photo shows it at one photo pixel per screen pixel, around the clicked point;
+dragging and the cursor keys move it, and a second click (or Esc) fits it to the page again. irista's layout is drawn below.
 
 A full-screen layer with a `#333` background. On desktop it shows a blurred copy of the photo (`blur(50px)`) under a 70% `#333` shade. Phones, tablets and IE get the flat background. Reirista applies the blur only through `-webkit-filter`/`filter` when supported, with flat `#333` as the fallback.
 
