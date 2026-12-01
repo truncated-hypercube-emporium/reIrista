@@ -33,7 +33,7 @@ jobs:
             --base "/${GITHUB_REPOSITORY#*/}" \
             --origin "https://${GITHUB_REPOSITORY_OWNER}.github.io" \
             --owner "Photonic Thief" --album "Scratch album" \
-            --source-url "https://github.com/$GITHUB_REPOSITORY"
+            --source-url "https://github.com/$GITHUB_REPOSITORY" --originals
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/site

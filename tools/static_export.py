@@ -16,6 +16,8 @@ ap.add_argument("binary"); ap.add_argument("photos"); ap.add_argument("out")
 ap.add_argument("--base", default=""); ap.add_argument("--origin", default="")
 ap.add_argument("--owner", required=True); ap.add_argument("--album", required=True)
 ap.add_argument("--bio", default=""); ap.add_argument("--source-url", default="")
+ap.add_argument("--originals", action="store_true",
+                help="viewer, slideshow and downloads use the uploaded files byte for byte, EXIF included")
 ap.add_argument("--port", type=int, default=18080)
 a = ap.parse_args()
 BASE = a.base.rstrip("/")
@@ -55,13 +57,18 @@ def get(path):
 
 
 ids = {}
+source = {}  # server photo id -> uploaded file
 
 
 def rewrite(page):
-    s = page.decode("utf-8")
+    s = page.decode("utf-8", "replace")  # some EXIF text is not valid UTF-8
     s = re.sub(r'<a class="hdr-search".*?</a>', "", s, flags=re.S)
     s = re.sub(r'<span class="theme-pick">.*?</span><span class="slash">/</span>', "", s, flags=re.S)
     s = re.sub(r'<a href="/admin/">Sign in</a><span class="slash">/</span>', "", s)
+    # Camera strings can carry bytes after their terminator: show only the part before it.
+    s = re.sub(r'(<p class="val">)([^<\ufffd]*)\ufffd[^<]*', lambda m: m.group(1) + (m.group(2) if len(m.group(2)) > 8 else "–"), s)
+    if a.originals:
+        s = re.sub(r'(<a class="tool" href=")/a/[^"/]+/([^"/]+)/original"', r'\1/media/l/\2.jpg" download', s)
     s = re.sub(r'<a class="(?:tool|act)" href="/a/[^"]+/(?:original|download\.zip)".*?</a>', "", s, flags=re.S)
     s = re.sub(r'\?page=(\d+)', r'page-\1.html', s)                          # /a/x/?page=2 -> /a/x/page-2.html
     s = re.sub(r'(href="/a/[^"/]+/)([A-Za-z0-9_-]+)(?=")', r'\1\2.html', s)   # photo pages
@@ -104,6 +111,7 @@ try:
             print("skipped %s: %s" % (f, r["error"]))
         else:
             ok += 1
+            source.setdefault(r["id"], os.path.join(a.photos, f))
     print("uploaded %d of %d" % (ok, len(files)))
 
     album = "/a/%s/" % slug
@@ -123,7 +131,7 @@ try:
         sys.exit("no photos exported")
     raw = {}
     for pid in found:
-        large = get("/media/l/%s.jpg" % pid)
+        large = open(source[pid], "rb").read() if a.originals else get("/media/l/%s.jpg" % pid)
         raw[pid] = get(album + pid)
         new = hashlib.sha256(large).hexdigest()[:16]                          # stable across rebuilds
         ids[pid] = new
