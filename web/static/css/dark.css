@@ -92,7 +92,7 @@ body.app { background: #121212; }
 
 /* the viewer and slideshow were already dark in irista; only deepen the viewer slightly
    so it reads as a layer above the dark page */
-.viewer { background: #2B2B2B; }
+.viewer, .viewer-panel { background: #2B2B2B; }
 .viewer-shade { background: #222; }
 
 /* theme picker (footer and settings) */

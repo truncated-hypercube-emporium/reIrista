@@ -129,44 +129,64 @@ html.lock, html.lock body { overflow: hidden; }
 @media only screen and (min-width: 1025px) { html.desktop .viewer-bg { display: block; } }
 
 .viewer-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 3; height: 32px; padding: 12px 24px;
-  -webkit-box-sizing: content-box; box-sizing: content-box; }
-.viewer-bar .back { float: left; padding: 4px 0; color: #fff; opacity: .7; }
+  -webkit-box-sizing: content-box; box-sizing: content-box; pointer-events: none; }
+/* the bar lies over the photo: a soft shade keeps its icons visible on a bright one */
+.viewer-bar:before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 88px; z-index: -1;
+  background: -webkit-linear-gradient(top, rgba(0,0,0,.55), rgba(0,0,0,0)); background: linear-gradient(to bottom, rgba(0,0,0,.55), rgba(0,0,0,0)); }
+.viewer-bar .back, .viewer-bar .tool { pointer-events: auto; }
+.viewer-bar .back { float: left; padding: 4px 0; color: #fff; opacity: .85; }
 .viewer-bar .tools { float: right; }
-.viewer-bar .tools .tool { float: left; margin-left: 20px; color: #fff; opacity: .7; }
+.viewer-bar .tools .tool { float: left; margin-left: 20px; color: #fff; opacity: .85; }
 .viewer-bar .back:hover, .viewer-bar .tools .tool:hover { opacity: 1; }
 .viewer-bar .tools .tool.on { opacity: 1; }
 
-.viewer-main { position: absolute; top: 0; bottom: 0; left: 0; right: 416px; z-index: 1; min-height: 480px; }
-.viewer-stage { position: absolute; top: 128px; bottom: 128px; left: 96px; right: 96px; }
+/* the photo fills the window edge to edge, whole and uncropped; the info panel lies over it */
+.viewer-main { position: absolute; top: 0; bottom: 0; left: 0; right: 0; z-index: 1; }
+.viewer-stage { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
 .viewer-stage img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; margin: auto;
   width: auto; height: auto; max-width: 100%; max-height: 100%; display: block; }
+/* small photos are enlarged to fit too; IE, without object-fit, shows them at their own size */
+@supports (object-fit: contain) {
+  .viewer-stage img { width: 100%; height: 100%; -o-object-fit: contain; object-fit: contain; }
+}
 .viewer-nav { position: absolute; top: 50%; z-index: 2; width: 48px; height: 48px; margin-top: -24px;
-  border-radius: 50%; background: #595959; color: #fff; }
+  border-radius: 50%; background: rgba(89,89,89,.6); color: #fff; }
 .viewer-nav .icon { width: 32px; height: 32px; margin: 8px; }
 .viewer-nav.prev { left: 24px; }
-.viewer-nav.next { right: 24px; }
 .viewer-nav:hover { background: #6b6b6b; }
 
-.viewer-info { position: absolute; top: 56px; right: 0; bottom: 0; z-index: 3; width: 400px; padding-left: 8px;
+/* the transparent top border keeps scrolled text clear of the bar's icons, with the panel's shade behind both */
+.viewer-info { position: absolute; top: 0; right: 0; bottom: 0; z-index: 2; width: 384px; padding-left: 24px;
+  border-top: 56px solid transparent;
   overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
-.viewer.info-off .viewer-info { display: none; }
-.viewer.info-off .viewer-main { right: 0; }
+/* a second copy of the blurred backdrop, over the photo and cut to the panel; the inner
+   layers are as wide as the window so they line up with the backdrop around the photo */
+.viewer-panel { position: absolute; top: 0; right: 0; bottom: 0; z-index: 2; width: 408px; overflow: hidden; background: #333; }
+.viewer-panel .viewer-bg, .viewer-panel .viewer-shade { left: auto; width: 100vw; }
+.viewer-panel .viewer-shade { background: #222; opacity: .8; }
+.viewer-nav.next { right: 432px; }
+.viewer.info-off .viewer-info, .viewer.info-off .viewer-panel { display: none; }
+.viewer.info-off .viewer-nav.next { right: 24px; }
+html.no-js .viewer-main { right: 408px; } /* no button to hide the panel, so it stays beside the photo */
+html.no-js .viewer-nav.next { right: 24px; }
 
 /* stacked viewer: 1024px and under (irista), and any portrait-shaped screen (Reirista) */
 @media only screen and (max-width: 1024px), only screen and (max-aspect-ratio: 1/1) {
   .viewer { overflow-y: auto; -webkit-overflow-scrolling: touch; }
-  .viewer-main { position: relative; right: 0; height: 672px; height: -webkit-calc(100vh - 96px); height: calc(100vh - 96px); }
-  .viewer-stage { top: 56px; bottom: 24px; left: 96px; right: 96px; }
+  .viewer-main, html.no-js .viewer-main { position: relative; right: 0; }
+  .viewer-main { height: 672px; height: -webkit-calc(100vh - 96px); height: calc(100vh - 96px); }
   .viewer-info { position: relative; top: auto; right: auto; bottom: auto; width: 408px; margin: 0 auto;
-    padding: 24px 0 48px; overflow: visible; }
+    padding: 24px 0 48px; border-top: 0; overflow: visible; }
+  .viewer .viewer-panel { display: none; }
+  .viewer-nav.next, .viewer.info-off .viewer-nav.next, html.no-js .viewer-nav.next { right: 24px; }
   .viewer.info-off .viewer-info { display: block; }
   html.js .viewer .info-toggle { display: none !important; } /* panel always shows below the photo */
 }
 @media only screen and (max-width: 600px) {
-  .viewer-stage { left: 0; right: 0; }
-  .viewer-nav { width: 40px; height: 40px; margin-top: -20px; background: rgba(89,89,89,.6); }
+  .viewer-nav { width: 40px; height: 40px; margin-top: -20px; }
   .viewer-nav .icon { width: 24px; height: 24px; }
-  .viewer-nav.prev { left: 8px; } .viewer-nav.next { right: 8px; }
+  .viewer-nav.prev { left: 8px; }
+  .viewer-nav.next, .viewer.info-off .viewer-nav.next, html.no-js .viewer-nav.next { right: 8px; }
   .viewer-info { width: auto; padding: 24px 32px 48px; }
   .viewer-bar { padding: 12px 16px; }
 }
@@ -376,28 +396,20 @@ body.app { height: auto; min-height: 100%; }
 /* ---------- extreme aspect ratios ----------
  * Short, wide viewports (landscape phones, 21:9 and 32:9 monitors, short windows) and
  * tall, narrow ones (portrait phones such as 9:21, rotated monitors). The script sizes
- * the viewer exactly; these rules are the no-JS version and set the paddings.
+ * the viewer exactly; these rules are the no-JS version.
  */
-@media only screen and (min-width: 1025px) and (max-height: 820px) {
-  .viewer-stage { top: 88px; bottom: 56px; }
-}
-@media only screen and (min-width: 1025px) and (max-height: 620px) {
-  .viewer-stage { top: 60px; bottom: 16px; left: 80px; right: 80px; }
-  .viewer-main { min-height: 0; }
-  .viewer-info { top: 56px; }
-}
 /* stacked viewer (1024 and under) on short screens: the photo gets the whole height */
 @media only screen and (max-width: 1024px) and (max-height: 600px) {
-  .viewer-main { min-height: 0; height: 100vh; }
-  .viewer-stage { top: 52px; bottom: 8px; left: 72px; right: 72px; }
+  .viewer-main { height: 100vh; }
   .viewer-nav { width: 40px; height: 40px; margin-top: -20px; }
   .viewer-nav .icon { width: 24px; height: 24px; }
-  .viewer-nav.prev { left: 16px; } .viewer-nav.next { right: 16px; }
+  .viewer-nav.prev { left: 16px; }
+  .viewer-nav.next, .viewer.info-off .viewer-nav.next, html.no-js .viewer-nav.next { right: 16px; }
 }
 /* stacked viewer on tall, narrow screens: no-JS fallback sized for a 3:2 photo,
    so the info panel isn't pushed far below a sea of grey */
 @media only screen and (max-aspect-ratio: 3/5) {
-  .viewer.wide .viewer-main { min-height: 0; height: 80vw; height: -webkit-calc(66vw + 96px); height: calc(66vw + 96px); }
+  .viewer.wide .viewer-main { height: 67vw; }
 }
 /* slideshow title on short screens */
 @media only screen and (max-height: 480px) {

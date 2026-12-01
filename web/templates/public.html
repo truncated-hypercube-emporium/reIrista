@@ -47,6 +47,7 @@
     {{if .Prev}}<a class="viewer-nav prev" href="{{.Prev}}" data-preload="{{.PrevLarge}}" title="Previous">{{icon "left" ""}}</a>{{end}}
     {{if .Next}}<a class="viewer-nav next" href="{{.Next}}" data-preload="{{.NextLarge}}" title="Next">{{icon "right" ""}}</a>{{end}}
   </div>
+  <div class="viewer-panel"><div class="viewer-bg" style="background-image:url({{.Large}})"></div><div class="viewer-shade"></div></div>
   <div class="viewer-info">{{template "info" .}}</div>
 </div>
 {{end}}

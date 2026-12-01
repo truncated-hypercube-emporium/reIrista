@@ -71,8 +71,8 @@ Run `reference/fetch-references.sh` to re-download every source into
 - **Content:** max width 1440px, centered, 80px bottom margin.
 - **Title block:** 66.66% wide (80% below 1024px), 16px side padding, 56px top and 44px bottom margin.
 - **Footer:** 52px tall; inner bar is 92% wide with 16px/4% padding.
-- **Photo viewer:** info panel 408px wide plus 8px left padding, offset 56px from the top. The photo area has 128px/96px padding.
-- **Viewer arrows:** 48px circles, `#595959`, 24px from the edges, centered vertically.
+- **Photo viewer:** info panel 408px wide, full height, lying over the photo. The photo area has no padding (irista: 128px/96px, with the panel beside it).
+- **Viewer arrows:** 48px circles, `#595959` at 60%, 24px from the edges (or from the open info panel), centered vertically.
 
 ### Breakpoints (taken from irista's own code)
 `415`, `769`, `1025`, `1281`, `1441` (grid), `580` (header icons and footer stack), `1024` (title width, viewer stacks), `600` (info panel goes full width).
@@ -141,7 +141,11 @@ irista positioned every tile absolutely with `translate3d` from JavaScript. With
 - Below 580px, the footer stacks centered and the slashes are hidden.
 - The page `<title>` and Open Graph tags use the album title and cover photo (1080px), as irista did.
 
-### 3.2 Photo viewer (irista "detailPage"): **exact**
+### 3.2 Photo viewer (irista "detailPage"): **adapted**
+Reirista departs from irista here: the photo fills the window edge to edge (whole, and
+enlarged if it is small), and the info panel lies over it on its own copy of the blurred backdrop,
+under an 80% shade. Without JS the panel can't be hidden, so it stays beside the photo. irista's layout is drawn below.
+
 A full-screen layer with a `#333` background. On desktop it shows a blurred copy of the photo (`blur(50px)`) under a 70% `#333` shade. Phones, tablets and IE get the flat background. Reirista applies the blur only through `-webkit-filter`/`filter` when supported, with flat `#333` as the fallback.
 
 ```
@@ -254,8 +258,8 @@ phones, short windows, 21:9 and 32:9 monitors, 9:21 phones and rotated monitors:
 - **Viewer:** any portrait-shaped screen (aspect ≤ 1:1) uses irista's stacked layout, with
   the info panel below, as it already did at 1024px and under. In the stacked layout the
   script sizes the photo area to the photo: never taller than the screen, and without empty
-  space around a wide photo on a tall phone. Short screens drop the stage padding to fit
-  (88/56px under 820px tall, 60/16px under 620px, 52/8px on landscape phones).
+  space around a wide photo on a tall phone. The photo has no
+  padding at any size.
   Without JS, the CSS uses the photo's shape (`.wide` or `.tall`, set by the server).
 - **Landscape phones:** in the library, the bottom tab bar moves back into the header, and
   the title block and slideshow title shrink.
