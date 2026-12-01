@@ -1,0 +1,51 @@
+# Temporary public copy of the gallery on GitHub Pages, until it runs on its own machine.
+# The photos are photos.zip in the "demo-photos" release, so they stay out of git history.
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Download photos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download demo-photos --repo "$GITHUB_REPOSITORY" --pattern photos.zip --dir "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/photos.zip" -d "$RUNNER_TEMP/photos"
+      - name: Build and export
+        run: |
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/reirista" ./cmd/reirista
+          python3 tools/static_export.py "$RUNNER_TEMP/reirista" "$RUNNER_TEMP/photos" "$RUNNER_TEMP/site" \
+            --base "/${GITHUB_REPOSITORY#*/}" \
+            --origin "https://${GITHUB_REPOSITORY_OWNER}.github.io" \
+            --owner "Photonic Theif" --album "Scratch album" \
+            --source-url "https://github.com/$GITHUB_REPOSITORY"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
